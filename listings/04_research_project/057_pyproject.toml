@@ -1,0 +1,29 @@
+# Source: PYTHON_FOR_LLM_RESEARCH_PHD.tex, listing 057, line 1275
+# Chapter: pyproject 与 src 布局
+# Section: 项目元数据
+
+[build-system]  # 声明构建后端
+requires = ["setuptools>=68"]  # 构建项目所需工具
+build-backend = "setuptools.build_meta"  # 使用 setuptools 标准后端
+
+[project]  # 项目基本信息
+name = "llm-research"  # 安装包名称
+version = "0.1.0"  # 当前版本号
+requires-python = ">=3.11"  # 支持的 Python 下界
+dependencies = ["numpy", "torch"]  # 运行时依赖
+
+[project.optional-dependencies]  # 非运行时依赖分组
+dev = ["pytest", "ruff", "mypy"]  # 测试、格式和类型检查工具
+
+[project.scripts]  # 安装后生成命令行入口
+llm-train = "llm_research.cli:main"  # 命令映射到 Python 函数
+
+[tool.setuptools.packages.find]  # 配置包发现路径
+where = ["src"]  # 只在 src 目录查找包
+
+[tool.pytest.ini_options]  # pytest 配置
+testpaths = ["tests"]  # 测试目录
+addopts = "-q"  # 默认简洁输出
+
+[tool.ruff]  # Ruff 代码检查配置
+line-length = 100  # 统一最大行宽

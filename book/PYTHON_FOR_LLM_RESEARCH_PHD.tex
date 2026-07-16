@@ -1,0 +1,2440 @@
+\documentclass[UTF8,11pt,openany]{ctexbook}
+
+\usepackage[a4paper,top=2.25cm,bottom=2.35cm,left=2.30cm,right=2.30cm]{geometry}
+\usepackage{amsmath,amssymb,mathtools,bm}
+\usepackage{booktabs,longtable,array,tabularx,ragged2e}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{bookmark}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{fvextra}
+\usepackage{microtype}
+
+\definecolor{PYGray}{HTML}{F2F3F5}
+\definecolor{PYRule}{HTML}{AEB4BA}
+\definecolor{PYBlue}{HTML}{245A86}
+
+\hypersetup{
+  unicode=true,
+  colorlinks=true,
+  linkcolor=black,
+  citecolor=black,
+  urlcolor=PYBlue,
+  pdftitle={Python：从单文件到大型科研项目},
+  pdfauthor={面向数学与大语言模型方向博士生的代码能力教程}
+}
+\urlstyle{same}
+\setcounter{tocdepth}{2}
+\setcounter{secnumdepth}{2}
+\setlength{\headheight}{15pt}
+\setlength{\emergencystretch}{3em}
+\setlength{\LTpre}{0.5em}
+\setlength{\LTpost}{0.6em}
+\renewcommand{\arraystretch}{1.18}
+\setlist[itemize]{leftmargin=1.75em,itemsep=0.22em,topsep=0.35em}
+\setlist[enumerate]{leftmargin=2.05em,itemsep=0.22em,topsep=0.35em}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Python：从单文件到大型科研项目}
+\fancyhead[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\ctexset{
+  chapter={format=\Huge\bfseries\color{black}},
+  section={format=\Large\bfseries\color{black}},
+  subsection={format=\large\bfseries\color{black}}
+}
+
+\DefineVerbatimEnvironment{pycode}{Verbatim}{
+  fontsize=\small,
+  breaklines=true,
+  breakanywhere=true,
+  frame=single,
+  rulecolor=\color{PYRule},
+  numbers=left,
+  numbersep=6pt
+}
+\DefineVerbatimEnvironment{treecode}{Verbatim}{
+  fontsize=\small,
+  breaklines=true,
+  frame=single,
+  rulecolor=\color{PYRule}
+}
+
+\newcommand{\essence}[1]{\par\medskip\noindent\textbf{本质：}#1\par\medskip}
+\newcommand{\habit}[1]{\par\medskip\noindent\textbf{高手习惯：}#1\par\medskip}
+\newcommand{\debugtip}[1]{\par\medskip\noindent\textbf{调试提示：}#1\par\medskip}
+\newcommand{\researchtip}[1]{\par\medskip\noindent\textbf{科研代码审计：}#1\par\medskip}
+\newcommand{\complexity}[1]{\par\smallskip\noindent\textbf{复杂度：}#1\par\smallskip}
+\newcommand{\warning}[1]{\par\medskip\noindent\textbf{常见误区：}#1\par\medskip}
+
+\title{\bfseries\color{black} Python：从单文件到大型科研项目\\[0.8em]
+\Large 面向数学与大语言模型方向博士生的代码能力进阶讲义}
+\author{目标：从“能运行代码”提升到“能设计、调试、测试和维护研究系统”}
+\date{2026 年 7 月}
+
+\begin{document}
+\frontmatter
+\maketitle
+\thispagestyle{empty}
+\tableofcontents
+\clearpage
+
+\chapter*{使用说明：本书不教计算机底层，专门训练代码能力}
+\addcontentsline{toc}{chapter}{使用说明：本书不教计算机底层，专门训练代码能力}
+你已经具备数学专业训练，也在研究 LLM。本书不从二进制、CPU 或操作系统讲起，而是训练五种直接影响科研效率的能力：
+\begin{enumerate}
+  \item 把数学对象准确翻译成变量、函数、张量和不变量；
+  \item 写出短、清楚、可测试的单文件程序；
+  \item 用数据结构和算法解决性能与正确性问题；
+  \item 把 NumPy/PyTorch 实验升级成可复现的多文件项目；
+  \item 快速阅读大型仓库、定位错误、修改功能而不破坏其他路径。
+\end{enumerate}
+
+所有代码块遵循两个约定：每个有效代码行都附带简短中文注释；每个例子都说明输入、输出、不变量和复杂度。代码题采用 Hot100 风格的经典题型，但使用原创表述。
+
+\essence{代码高手不是记住更多语法，而是能持续控制状态、接口、错误、复杂度和变化范围。}
+
+\chapter*{训练路线图}
+\addcontentsline{toc}{chapter}{训练路线图}
+\begin{treecode}
+Python 表达力
+  -> 容器与控制流
+  -> 函数、类型、异常与资源
+  -> Hot100 式不变量训练
+  -> NumPy / PyTorch 科研计算
+  -> 单文件实验
+  -> 多文件包与配置系统
+  -> 测试、调试、性能分析
+  -> 阅读和维护大型科研仓库
+\end{treecode}
+
+\mainmatter
+\part{把 Python 写得准确、简洁、可读}
+
+\chapter{第一个可靠的 Python 文件}
+
+\section{一个完整而不过度设计的脚本}
+下面的脚本读取一组损失，计算均值并打印结果。它已经包含函数、类型、主入口和错误检查。
+
+\begin{pycode}
+from collections.abc import Sequence  # 导入“可按顺序读取对象”的类型协议
+
+
+def mean(values: Sequence[float]) -> float:  # 定义输入和输出类型
+    if not values:  # 空序列没有普通算术平均数
+        raise ValueError("values must not be empty")  # 主动给出明确错误
+    return sum(values) / len(values)  # 按定义计算均值并返回
+
+
+def main() -> None:  # 主函数负责组织流程，不负责隐藏数学逻辑
+    losses = [2.4, 1.8, 1.3, 1.1]  # 用列表保存按训练步记录的损失
+    avg_loss = mean(losses)  # 调用纯函数，结果赋给有意义的变量名
+    print(f"mean loss = {avg_loss:.3f}")  # 用 f-string 控制显示精度
+
+
+if __name__ == "__main__":  # 只有直接运行文件时才执行 main
+    main()  # 启动脚本
+\end{pycode}
+
+\section{为什么要有 main guard}
+文件被直接运行时，\texttt{\_\_name\_\_} 等于 \texttt{"\_\_main\_\_"}；被其他文件导入时，它等于模块名。因此导入 \texttt{mean} 不会意外开始训练或读取数据。
+
+\habit{函数定义放上面，流程组织放在 \texttt{main()}，文件末尾只保留 main guard。以后把单文件拆成多文件时几乎不用重写逻辑。}
+
+\section{变量名是低成本文档}
+优先写 \texttt{validation\_loss}、\texttt{num\_tokens}、\texttt{hidden\_size}，避免 \texttt{x1}、\texttt{tmp2}、\texttt{data2}。数学推导中的 $x,y,A$ 可以短，但工程状态应表达角色。
+
+\section{练习}
+扩展上面的脚本：加入方差函数；空序列抛错；打印均值和标准差；写三个 \texttt{assert} 检查答案。
+
+\chapter{标量、容器与可变性}
+
+\section{最常用的对象}
+\begin{longtable}{p{0.18\textwidth}p{0.30\textwidth}p{0.40\textwidth}}
+\toprule
+类型 & 例子 & 研究代码中的角色\\
+\midrule
+\texttt{int} & token 数、层数 & 精确计数\\
+\texttt{float} & loss、学习率 & 数值量\\
+\texttt{bool} & 是否训练、是否缓存 & 分支开关\\
+\texttt{str} & 路径、模型名 & 文本标识\\
+\texttt{list} & 样本、层配置 & 有序且可修改\\
+\texttt{tuple} & shape、固定坐标 & 有序且不可修改\\
+\texttt{dict} & 配置、指标 & key 到 value 的映射\\
+\texttt{set} & 已访问节点、标签集合 & 去重与快速成员查询\\
+\bottomrule
+\end{longtable}
+
+\section{引用语义：最容易出现的隐蔽错误}
+\begin{pycode}
+original = [1, 2, 3]  # 创建一个列表对象
+alias = original  # alias 与 original 指向同一个列表
+alias.append(4)  # 通过 alias 修改这个共享列表
+print(original)  # 输出 [1, 2, 3, 4]，因为并没有复制
+
+copied = original.copy()  # 创建列表的浅复制
+copied.append(5)  # 只修改 copied 指向的新列表
+print(original)  # original 仍是 [1, 2, 3, 4]
+\end{pycode}
+
+\warning{函数默认参数不要写成可变列表。}
+
+\begin{pycode}
+def add_item(item: int, bucket: list[int] | None = None) -> list[int]:  # 用 None 表示未提供容器
+    if bucket is None:  # 每次调用都检查是否需要新列表
+        bucket = []  # 为本次调用创建独立列表
+    bucket.append(item)  # 把元素加入当前列表
+    return bucket  # 返回结果，方便测试和组合
+\end{pycode}
+
+\section{推导式：短，但必须保持可读}
+\begin{pycode}
+scores = [0.2, -0.1, 0.8, 0.4]  # 原始分数
+positive = [score for score in scores if score > 0]  # 过滤正分数
+squares = {x: x * x for x in range(5)}  # 构造数字到平方的字典
+unique_lengths = {len(word) for word in ["OT", "LLM", "Python"]}  # 集合自动去重
+\end{pycode}
+
+\habit{推导式只做一次映射加一次过滤。逻辑超过一行时改写成普通循环并起中间变量名。}
+
+\chapter{控制流：让分支表达数学不变量}
+
+\section{条件判断}
+\begin{pycode}
+def classify_loss(loss: float) -> str:  # 把连续数值映射到状态标签
+    if loss < 0:  # 负交叉熵通常意味着上游计算错误
+        raise ValueError("loss must be non-negative")  # 立刻阻断非法状态
+    if loss < 0.5:  # 先检查最严格区间
+        return "low"  # 函数在确定答案后立即返回
+    if loss < 2.0:  # 前一条件失败意味着 loss >= 0.5
+        return "medium"  # 返回中等区间
+    return "high"  # 剩余情况自动是高损失
+\end{pycode}
+
+\section{循环与 enumerate、zip}
+\begin{pycode}
+losses = [2.0, 1.5, 1.1]  # 三个 epoch 的训练损失
+accuracies = [0.51, 0.63, 0.70]  # 与 losses 一一对应的准确率
+
+for epoch, (loss, accuracy) in enumerate(zip(losses, accuracies), start=1):  # 同时遍历索引和两列数据
+    print(f"epoch={epoch} loss={loss:.2f} acc={accuracy:.2%}")  # 格式化每轮日志
+\end{pycode}
+
+\section{提前返回减少嵌套}
+\begin{pycode}
+def safe_ratio(numerator: float, denominator: float) -> float:  # 定义安全除法
+    if denominator == 0:  # 先处理异常边界
+        raise ZeroDivisionError("denominator is zero")  # 给调用者明确错误
+    return numerator / denominator  # 主路径保持平直
+\end{pycode}
+
+\habit{先处理空输入、非法值和无需继续的情况，再写主逻辑。三层以上缩进通常意味着函数需要拆分或提前返回。}
+
+\chapter{函数：科研代码最重要的抽象单位}
+
+\section{纯函数优先}
+\begin{pycode}
+def normalize(values: list[float], eps: float = 1e-8) -> list[float]:  # 输入决定输出，不读取全局状态
+    total = sum(values)  # 计算归一化分母
+    if abs(total) < eps:  # 避免分母接近零
+        raise ValueError("sum is too close to zero")  # 拒绝数值不稳定输入
+    return [value / total for value in values]  # 返回新列表，不修改调用者数据
+\end{pycode}
+
+纯函数容易测试、缓存和并行。训练循环可以有状态，但损失、指标、预处理与配置验证尽量写成纯函数。
+
+\section{位置参数与关键字参数}
+\begin{pycode}
+def train_step(batch: dict[str, object], *, grad_clip: float | None = None) -> float:  # 星号后参数必须写名字
+    loss = compute_loss(batch)  # 把具体损失计算委托给独立函数
+    loss.backward()  # 对当前计算图反向传播
+    if grad_clip is not None:  # 只有显式提供阈值时才裁剪
+        clip_gradients(grad_clip)  # 调用封装后的裁剪逻辑
+    return float(loss.detach())  # 返回脱离计算图的普通浮点数
+\end{pycode}
+
+上面示意中的 \texttt{compute\_loss} 和 \texttt{clip\_gradients} 会在 PyTorch 部分实现。关键字限定能避免调用处把 \texttt{1.0} 的含义猜错。
+
+\section{闭包用于固定配置}
+\begin{pycode}
+from collections.abc import Callable  # 导入可调用对象的类型
+
+
+def make_threshold_filter(threshold: float) -> Callable[[float], bool]:  # 工厂函数返回判断函数
+    def keep(value: float) -> bool:  # 内部函数记住外层 threshold
+        return value >= threshold  # 使用闭包保存的阈值判断
+    return keep  # 返回函数本身，而不是调用结果
+
+
+keep_confident = make_threshold_filter(0.8)  # 创建固定阈值的过滤器
+selected = [x for x in [0.6, 0.9, 0.82] if keep_confident(x)]  # 复用过滤器
+\end{pycode}
+
+\section{不要把所有东西塞进一个函数}
+一个函数最好只做一个可命名动作。典型研究流水线拆成 \texttt{load\_data}、\texttt{build\_model}、\texttt{train}、\texttt{evaluate}、\texttt{save\_results}，而不是一个 500 行 \texttt{main}。
+
+\part{从会写函数到会设计接口}
+
+\chapter{类型提示、dataclass 与数据契约}
+
+\section{类型提示服务于阅读与检查}
+Python 运行时仍是动态的；类型提示主要帮助编辑器、静态检查器和未来读者。
+
+\begin{pycode}
+from collections.abc import Iterable  # Iterable 表示对象可以被逐个遍历
+
+
+def count_tokens(sequences: Iterable[list[int]]) -> int:  # 输入是若干 token 列表
+    return sum(len(sequence) for sequence in sequences)  # 累加每个序列长度
+\end{pycode}
+
+参数若只需遍历，写 \texttt{Iterable}；若还需 \texttt{len} 和索引，写 \texttt{Sequence}；只有确实会修改列表时才要求 \texttt{list}。
+
+\section{dataclass 表达结构化配置}
+\begin{pycode}
+from dataclasses import dataclass  # dataclass 自动生成初始化与显示方法
+from pathlib import Path  # Path 比手拼路径字符串更安全
+
+
+@dataclass(frozen=True, slots=True)  # frozen 防止误改，slots 减少随意新增属性
+class TrainConfig:  # 一个类只表达一份训练配置
+    model_name: str  # 基础模型名称
+    learning_rate: float = 2e-5  # 默认学习率
+    batch_size: int = 8  # 每步样本数
+    output_dir: Path = Path("outputs/default")  # 输出目录
+
+    def validate(self) -> None:  # 把配置约束集中到一个方法
+        if self.learning_rate <= 0:  # 学习率必须为正
+            raise ValueError("learning_rate must be positive")  # 拒绝非法配置
+        if self.batch_size <= 0:  # batch 大小也必须为正
+            raise ValueError("batch_size must be positive")  # 给出可定位的字段名
+\end{pycode}
+
+\section{Protocol 表达“只关心行为”}
+\begin{pycode}
+from typing import Protocol  # Protocol 支持结构化子类型
+
+
+class Predictor(Protocol):  # 任何有 predict 方法的对象都可视为 Predictor
+    def predict(self, text: str) -> str:  # 规定方法签名
+        ...  # Protocol 中不实现具体逻辑
+
+
+def run_demo(model: Predictor, prompt: str) -> str:  # 函数依赖接口而非具体模型类
+    return model.predict(prompt)  # 调用协议承诺的方法
+\end{pycode}
+
+\habit{对外接口写类型，对局部显然变量不必逐个标注。类型不是越多越好，而是要尽早暴露 shape、None 和容器层级错误。}
+
+\chapter{异常、资源与上下文管理器}
+
+\section{捕获你能够处理的异常}
+\begin{pycode}
+import json  # 标准库用于解析 JSON
+from pathlib import Path  # 使用 Path 处理文件
+
+
+def load_json(path: Path) -> dict[str, object]:  # 读取并返回 JSON 对象
+    try:  # 只包围真正可能失败的读取与解析
+        text = path.read_text(encoding="utf-8")  # 明确文本编码
+        data = json.loads(text)  # 把字符串解析成 Python 对象
+    except FileNotFoundError as exc:  # 单独处理文件不存在
+        raise FileNotFoundError(f"missing config: {path}") from exc  # 保留原异常链
+    except json.JSONDecodeError as exc:  # 单独处理格式错误
+        raise ValueError(f"invalid JSON in {path}: line {exc.lineno}") from exc  # 补充上下文
+    if not isinstance(data, dict):  # 验证顶层数据契约
+        raise TypeError("top-level JSON value must be an object")  # 抛出类型错误
+    return data  # 只有验证后才返回
+\end{pycode}
+
+\warning{不要写裸 \texttt{except: pass}。它会吞掉键盘中断、拼写错误和真正的程序缺陷，使实验悄悄产出错误结果。}
+
+\section{with 保证资源释放}
+\begin{pycode}
+from pathlib import Path  # 导入路径类型
+
+
+def append_metric(path: Path, line: str) -> None:  # 把一行指标追加到文件
+    path.parent.mkdir(parents=True, exist_ok=True)  # 确保父目录存在
+    with path.open("a", encoding="utf-8") as file:  # 退出代码块时自动关闭文件
+        file.write(line + "\n")  # 写入内容和换行符
+\end{pycode}
+
+\section{自定义上下文管理器计时}
+\begin{pycode}
+from contextlib import contextmanager  # 把生成器转换成上下文管理器
+from collections.abc import Iterator  # 标注 yield 型函数
+from time import perf_counter  # 高精度计时器
+
+
+@contextmanager  # 声明下面函数可用于 with
+def timer(name: str) -> Iterator[None]:  # 进入和退出之间不返回资源
+    start = perf_counter()  # 记录开始时间
+    try:  # 保证异常时也能执行 finally
+        yield  # 暂停函数，把控制权交给 with 内代码
+    finally:  # 无论成功失败都执行
+        elapsed = perf_counter() - start  # 计算耗时
+        print(f"{name}: {elapsed:.3f}s")  # 输出带名称的耗时
+\end{pycode}
+
+\chapter{迭代器、生成器与流式数据}
+
+\section{生成器避免一次加载全部数据}
+\begin{pycode}
+from collections.abc import Iterator  # 导入迭代器类型
+from pathlib import Path  # 导入路径类型
+
+
+def iter_nonempty_lines(path: Path) -> Iterator[str]:  # 每次产生一行而非整个列表
+    with path.open("r", encoding="utf-8") as file:  # 打开文本文件
+        for raw_line in file:  # 文件对象本身就是按行迭代器
+            line = raw_line.strip()  # 去除首尾空白
+            if line:  # 跳过空行
+                yield line  # 暂停并把当前行交给调用者
+\end{pycode}
+
+\section{生成器管道}
+\begin{pycode}
+def batched(items: Iterator[str], batch_size: int) -> Iterator[list[str]]:  # 把数据流切成小批
+    batch: list[str] = []  # 保存当前批次
+    for item in items:  # 逐个消费输入流
+        batch.append(item)  # 加入当前批次
+        if len(batch) == batch_size:  # 批次已满
+            yield batch  # 交出完整批次
+            batch = []  # 创建新列表，不能继续复用已交出的列表
+    if batch:  # 处理最后不足 batch_size 的样本
+        yield batch  # 交出尾批次
+\end{pycode}
+
+\debugtip{生成器只能消费一次。若第二次循环为空，先检查对象是不是 iterator；需要重复使用时重新创建生成器或显式转成列表。}
+
+\chapter{类、组合与依赖注入}
+
+\section{什么时候需要类}
+当多个函数共享长期状态并形成清晰行为时使用类。若只为把函数装进命名空间，不如保留模块级函数。
+
+\begin{pycode}
+from dataclasses import dataclass  # 用 dataclass 保存简单状态
+
+
+@dataclass  # 自动生成初始化、显示和比较方法
+class RunningMean:  # 维护在线均值的状态对象
+    total: float = 0.0  # 已观察数值之和
+    count: int = 0  # 已观察数值个数
+
+    def update(self, value: float) -> None:  # 接收一个新观测
+        self.total += value  # 更新总和
+        self.count += 1  # 更新计数
+
+    @property  # 允许像属性一样读取 mean
+    def mean(self) -> float:  # 计算当前均值
+        if self.count == 0:  # 无观测时没有均值
+            raise ValueError("no observations")  # 阻止无意义结果
+        return self.total / self.count  # 返回在线均值
+\end{pycode}
+
+\section{组合优先于深继承}
+\begin{pycode}
+from collections.abc import Callable  # Callable 表示可调用对象
+
+
+class TextPipeline:  # 管理一串文本变换
+    def __init__(self, steps: list[Callable[[str], str]]) -> None:  # 通过构造函数注入步骤
+        self.steps = steps  # 保存步骤列表
+
+    def __call__(self, text: str) -> str:  # 让实例可像函数一样调用
+        for step in self.steps:  # 按顺序应用各步骤
+            text = step(text)  # 上一步输出成为下一步输入
+        return text  # 返回最终文本
+\end{pycode}
+
+依赖注入的意思很朴素：对象需要什么，就从外部传入，而不是在内部写死全局模型、路径或配置。这样测试时可以传入小型假对象。
+
+\chapter{装饰器与函数工具：够用即可}
+
+\section{装饰器是“接收函数并返回函数”}
+\begin{pycode}
+from collections.abc import Callable  # 导入可调用类型
+from functools import wraps  # 保留被装饰函数的名称与文档
+from time import perf_counter  # 导入计时器
+from typing import ParamSpec, TypeVar  # 表达任意函数签名
+
+P = ParamSpec("P")  # P 捕获原函数全部参数
+R = TypeVar("R")  # R 捕获原函数返回类型
+
+
+def timed(func: Callable[P, R]) -> Callable[P, R]:  # 装饰器保持原签名
+    @wraps(func)  # 把元数据复制给 wrapper
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:  # 接收原函数全部参数
+        start = perf_counter()  # 记录开始时间
+        result = func(*args, **kwargs)  # 调用原函数
+        elapsed = perf_counter() - start  # 计算耗时
+        print(f"{func.__name__}: {elapsed:.3f}s")  # 输出函数名和耗时
+        return result  # 返回原函数结果
+    return wrapper  # 返回包装后的函数
+\end{pycode}
+
+\habit{能用普通函数解决时不要先写装饰器。装饰器适合统一日志、计时、缓存和权限等横切逻辑，不适合隐藏核心训练流程。}
+
+\part{Hot100 风格算法：训练不变量而不是背题}
+
+\chapter{数组、哈希表与一次遍历}
+
+\section{题型：寻找和为目标值的两个位置}
+给定整数数组与目标值，返回两个不同位置，使对应元素之和等于目标。假设答案唯一。
+
+\begin{pycode}
+def two_sum(nums: list[int], target: int) -> tuple[int, int]:  # 返回两个下标
+    seen: dict[int, int] = {}  # 记录“数值 -> 最早下标”
+    for index, value in enumerate(nums):  # 从左到右扫描每个数
+        complement = target - value  # 当前值需要配对的补数
+        if complement in seen:  # 补数已在左侧出现
+            return seen[complement], index  # 返回左侧下标和当前下标
+        seen[value] = index  # 当前值留给后续元素查询
+    raise ValueError("no solution")  # 没找到时显式失败
+\end{pycode}
+
+\textbf{循环不变量：}处理下标 $i$ 前，\texttt{seen} 恰好包含 $[0,i)$ 的元素。先查再存可避免同一位置与自己配对。
+\complexity{时间 $O(n)$，空间 $O(n)$。字典平均成员查询为 $O(1)$。}
+
+\section{题型：按字符组成对字符串分组}
+两个字符串若各字符计数完全相同，就放入同一组。
+
+\begin{pycode}
+from collections import defaultdict  # defaultdict 自动创建缺失分组
+
+
+def group_anagrams(words: list[str]) -> list[list[str]]:  # 返回若干字符串组
+    groups: dict[tuple[int, ...], list[str]] = defaultdict(list)  # 计数向量作为不可变 key
+    for word in words:  # 逐个处理字符串
+        counts = [0] * 26  # 为 a 到 z 创建计数槽
+        for char in word:  # 遍历当前字符串字符
+            counts[ord(char) - ord("a")] += 1  # 更新对应字母计数
+        groups[tuple(counts)].append(word)  # 列表转 tuple 后可作为字典键
+    return list(groups.values())  # 丢弃 key，只返回分组
+\end{pycode}
+
+\textbf{不变量：}同一组的 key 是字符串的充分表示；字符顺序不影响计数向量。
+\complexity{设总字符数为 $S$，时间 $O(S)$，额外空间 $O(S)$。}
+
+\chapter{双指针与滑动窗口}
+
+\section{题型：有序数组中的两数之和}
+\begin{pycode}
+def two_sum_sorted(nums: list[int], target: int) -> tuple[int, int]:  # 输入必须升序
+    left = 0  # 左指针从最小值开始
+    right = len(nums) - 1  # 右指针从最大值开始
+    while left < right:  # 两指针未相遇时继续
+        current = nums[left] + nums[right]  # 计算当前两端之和
+        if current == target:  # 找到目标
+            return left, right  # 返回下标
+        if current < target:  # 当前和太小
+            left += 1  # 只能增大左端值
+        else:  # 当前和太大
+            right -= 1  # 只能减小右端值
+    raise ValueError("no solution")  # 搜索空间为空
+\end{pycode}
+
+\textbf{不变量：}指针外侧的组合已经被单调性排除。每一步至少删除一整行候选，而不是只试一个组合。
+\complexity{时间 $O(n)$，空间 $O(1)$。}
+
+\section{题型：无重复字符的最长连续片段}
+\begin{pycode}
+def longest_unique_substring(text: str) -> int:  # 返回最长长度
+    last_seen: dict[str, int] = {}  # 记录字符最近出现位置
+    left = 0  # 当前合法窗口左边界
+    best = 0  # 历史最大窗口长度
+    for right, char in enumerate(text):  # 右边界逐步扩张
+        if char in last_seen and last_seen[char] >= left:  # 当前字符在窗口内重复
+            left = last_seen[char] + 1  # 左边界跳过旧字符
+        last_seen[char] = right  # 更新字符最近位置
+        best = max(best, right - left + 1)  # 用当前合法窗口更新答案
+    return best  # 返回全局最优长度
+\end{pycode}
+
+\textbf{窗口不变量：}\texttt{text[left:right+1]} 始终没有重复字符。左边界只向右移动，因此总工作量线性。
+
+\section{题型：和至少达到阈值的最短正数子数组}
+\begin{pycode}
+def min_subarray_len(target: int, nums: list[int]) -> int:  # nums 必须都是正数
+    left = 0  # 窗口左端
+    current_sum = 0  # 当前窗口元素和
+    best = len(nums) + 1  # 用不可能的大值表示尚未找到
+    for right, value in enumerate(nums):  # 右端逐个加入元素
+        current_sum += value  # 扩张窗口
+        while current_sum >= target:  # 当前窗口已经可行，尝试缩短
+            best = min(best, right - left + 1)  # 记录当前长度
+            current_sum -= nums[left]  # 移除左端元素
+            left += 1  # 左端右移
+    return 0 if best == len(nums) + 1 else best  # 没找到时按约定返回 0
+\end{pycode}
+
+\warning{滑动窗口依赖单调性。若数组允许负数，移除左端不保证和减小，必须换前缀和、单调队列等方法。}
+
+\chapter{栈与单调栈}
+
+\section{题型：括号是否合法}
+\begin{pycode}
+def is_valid_parentheses(text: str) -> bool:  # 判断三类括号是否正确嵌套
+    pairs = {")": "(", "]": "[", "}": "{"}  # 右括号映射到对应左括号
+    stack: list[str] = []  # 保存尚未匹配的左括号
+    for char in text:  # 从左到右读取字符
+        if char in pairs.values():  # 当前字符是左括号
+            stack.append(char)  # 等待未来右括号匹配
+        elif char in pairs:  # 当前字符是右括号
+            if not stack or stack.pop() != pairs[char]:  # 栈空或最近左括号类型不符
+                return False  # 立即判定非法
+    return not stack  # 所有左括号都被匹配才合法
+\end{pycode}
+
+\section{题型：每一天还要等多久才遇到更高温度}
+\begin{pycode}
+def days_until_warmer(temperatures: list[int]) -> list[int]:  # 返回每个位置的等待天数
+    answer = [0] * len(temperatures)  # 默认之后没有更高温度
+    stack: list[int] = []  # 保存尚未找到答案的下标，温度单调递减
+    for index, temperature in enumerate(temperatures):  # 扫描每天温度
+        while stack and temperatures[stack[-1]] < temperature:  # 当前温度解决栈顶问题
+            previous = stack.pop()  # 取出等待中的下标
+            answer[previous] = index - previous  # 计算等待天数
+        stack.append(index)  # 当前下标等待未来更高温度
+    return answer  # 未弹出的下标保持 0
+\end{pycode}
+
+\textbf{栈不变量：}栈内下标递增，对应温度单调不增。每个元素最多入栈、出栈各一次。
+\complexity{时间 $O(n)$，空间 $O(n)$；while 嵌套不等于 $O(n^2)$。}
+
+\chapter{链表：训练指针状态管理}
+
+\section{节点定义}
+\begin{pycode}
+from dataclasses import dataclass  # 用 dataclass 简化节点类
+
+
+@dataclass  # 自动生成节点初始化方法
+class ListNode:  # 单向链表节点
+    value: int  # 当前节点保存的值
+    next: "ListNode | None" = None  # 指向下一节点或链表末尾
+\end{pycode}
+
+\section{题型：反转单向链表}
+\begin{pycode}
+def reverse_list(head: ListNode | None) -> ListNode | None:  # 返回反转后的新头节点
+    previous: ListNode | None = None  # 已反转部分的头
+    current = head  # 尚未处理部分的头
+    while current is not None:  # 还有节点未处理
+        next_node = current.next  # 先保存后继，避免断链后丢失
+        current.next = previous  # 反转当前指针
+        previous = current  # 已反转部分向前扩张
+        current = next_node  # 移动到原链表下一节点
+    return previous  # 原尾节点成为新头
+\end{pycode}
+
+\textbf{不变量：}\texttt{previous} 指向已经反转好的前缀，\texttt{current} 指向尚未处理的后缀；两部分合起来恰好是原链表全部节点。
+
+\section{题型：判断链表是否有环}
+\begin{pycode}
+def has_cycle(head: ListNode | None) -> bool:  # 使用快慢指针判断环
+    slow = head  # 慢指针每次走一步
+    fast = head  # 快指针每次走两步
+    while fast is not None and fast.next is not None:  # 快指针仍可前进两步
+        slow = slow.next  # 慢指针前进一步
+        fast = fast.next.next  # 快指针前进两步
+        if slow is fast:  # 比较节点身份而不是节点值
+            return True  # 在环中快指针必追上慢指针
+    return False  # 快指针到达末尾说明无环
+\end{pycode}
+
+\habit{修改链表指针前先保存后继。调试时画出 \texttt{previous/current/next} 三个箭头，比盯着代码更快。}
+
+\chapter{二叉树：递归契约与层序遍历}
+
+\section{树节点}
+\begin{pycode}
+from dataclasses import dataclass  # 简化节点声明
+
+
+@dataclass  # 自动生成树节点初始化方法
+class TreeNode:  # 二叉树节点
+    value: int  # 节点值
+    left: "TreeNode | None" = None  # 左子树
+    right: "TreeNode | None" = None  # 右子树
+\end{pycode}
+
+\section{题型：树的最大深度}
+\begin{pycode}
+def max_depth(root: TreeNode | None) -> int:  # 定义“以 root 为根的最大深度”
+    if root is None:  # 空树没有节点
+        return 0  # 空树深度为 0
+    left_depth = max_depth(root.left)  # 递归求左子树深度
+    right_depth = max_depth(root.right)  # 递归求右子树深度
+    return 1 + max(left_depth, right_depth)  # 当前节点贡献一层
+\end{pycode}
+
+\textbf{递归契约：}假设函数能正确返回任意子树深度，那么父节点只需组合两个子答案。先写清函数语义，再写递归。
+
+\section{题型：按层返回节点值}
+\begin{pycode}
+from collections import deque  # deque 支持两端 O(1) 操作
+
+
+def level_order(root: TreeNode | None) -> list[list[int]]:  # 返回每一层的值
+    if root is None:  # 空树没有层
+        return []  # 返回空结果
+    queue = deque([root])  # 队列保存待访问节点
+    levels: list[list[int]] = []  # 保存最终各层
+    while queue:  # 仍有节点待访问
+        level: list[int] = []  # 当前层结果
+        for _ in range(len(queue)):  # 当前队列长度固定了本层节点数
+            node = queue.popleft()  # 取出本层最早节点
+            level.append(node.value)  # 记录节点值
+            if node.left is not None:  # 左孩子存在
+                queue.append(node.left)  # 加入下一层队列
+            if node.right is not None:  # 右孩子存在
+                queue.append(node.right)  # 加入下一层队列
+        levels.append(level)  # 当前层处理完后保存
+    return levels  # 返回全部层
+\end{pycode}
+
+\chapter{堆、Top-k 与流式选择}
+
+\section{题型：返回出现频率最高的 \texorpdfstring{$k$}{k} 个元素}
+\begin{pycode}
+from collections import Counter  # Counter 统计元素频率
+from heapq import heappush, heapreplace  # 最小堆操作
+
+
+def top_k_frequent(nums: list[int], k: int) -> list[int]:  # 返回 k 个高频元素
+    counts = Counter(nums)  # 一次遍历得到频率字典
+    heap: list[tuple[int, int]] = []  # 保存至多 k 个“频率, 元素”
+    for value, frequency in counts.items():  # 遍历不同元素
+        item = (frequency, value)  # Python tuple 先比较频率
+        if len(heap) < k:  # 堆尚未装满
+            heappush(heap, item)  # 直接加入候选
+        elif frequency > heap[0][0]:  # 当前元素优于候选中最差者
+            heapreplace(heap, item)  # 弹出最小值并加入当前项
+    return [value for _, value in heap]  # 丢弃频率，只返回元素
+\end{pycode}
+
+\complexity{若不同元素数为 $m$，时间 $O(n+m\log k)$，额外空间 $O(m+k)$。当 $k\ll m$ 时比完整排序更合适。}
+
+\section{科研迁移}
+最小堆适合保存流式 top-$k$ checkpoint、最高损失样本或候选文档；如果需要频繁删除任意元素，单纯 heap 不够，可能需要惰性删除或其他索引。
+
+\chapter{图、搜索与依赖关系}
+
+\section{题型：二维网格中有多少个连通区域}
+\begin{pycode}
+def count_islands(grid: list[list[str]]) -> int:  # "1" 表示陆地，"0" 表示水
+    rows = len(grid)  # 网格行数
+    cols = len(grid[0]) if rows else 0  # 空网格时列数为 0
+    islands = 0  # 已发现连通区域数量
+
+    def flood_fill(start_row: int, start_col: int) -> None:  # 标记一个区域全部节点
+        stack = [(start_row, start_col)]  # 用显式栈避免深递归
+        grid[start_row][start_col] = "0"  # 入栈时立刻标记，避免重复入栈
+        while stack:  # 仍有区域节点待展开
+            row, col = stack.pop()  # 取出一个节点
+            for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):  # 四邻域方向
+                nr, nc = row + dr, col + dc  # 计算相邻位置
+                inside = 0 <= nr < rows and 0 <= nc < cols  # 检查边界
+                if inside and grid[nr][nc] == "1":  # 相邻位置是未访问陆地
+                    grid[nr][nc] = "0"  # 入栈前标记已访问
+                    stack.append((nr, nc))  # 后续展开这个位置
+
+    for row in range(rows):  # 扫描每一行
+        for col in range(cols):  # 扫描每一列
+            if grid[row][col] == "1":  # 找到新区域起点
+                islands += 1  # 连通区域数加一
+                flood_fill(row, col)  # 消去整个区域
+    return islands  # 返回区域数量
+\end{pycode}
+
+\section{题型：课程依赖是否允许完成全部课程}
+\begin{pycode}
+from collections import deque  # 队列用于拓扑排序
+
+
+def can_finish(num_courses: int, prerequisites: list[tuple[int, int]]) -> bool:  # 边 prereq -> course
+    graph = [[] for _ in range(num_courses)]  # 邻接表保存后继课程
+    indegree = [0] * num_courses  # indegree 记录每门课未满足前置数
+    for course, prereq in prerequisites:  # 遍历依赖边
+        graph[prereq].append(course)  # 从前置课连向后续课
+        indegree[course] += 1  # 后续课入度加一
+    queue = deque(i for i, degree in enumerate(indegree) if degree == 0)  # 初始可直接学习课程
+    completed = 0  # 已完成课程数
+    while queue:  # 仍有可学习课程
+        prereq = queue.popleft()  # 取出一门无前置课程
+        completed += 1  # 标记完成
+        for course in graph[prereq]:  # 更新依赖它的课程
+            indegree[course] -= 1  # 消去一条已满足依赖
+            if indegree[course] == 0:  # 所有前置均满足
+                queue.append(course)  # 加入可学习队列
+    return completed == num_courses  # 未完成节点意味着图中有环
+\end{pycode}
+
+\chapter{回溯与动态规划}
+
+\section{题型：生成所有排列}
+\begin{pycode}
+def permutations(nums: list[int]) -> list[list[int]]:  # 返回所有排列
+    results: list[list[int]] = []  # 保存完整答案
+    path: list[int] = []  # 保存当前部分排列
+    used = [False] * len(nums)  # 标记每个位置是否已使用
+
+    def backtrack() -> None:  # 搜索从当前 path 出发的所有答案
+        if len(path) == len(nums):  # 已选择全部元素
+            results.append(path.copy())  # 保存快照，不能保存共享 path
+            return  # 当前分支结束
+        for index, value in enumerate(nums):  # 尝试每个未使用位置
+            if used[index]:  # 当前位置已在 path 中
+                continue  # 跳过非法选择
+            used[index] = True  # 做选择
+            path.append(value)  # 把元素加入路径
+            backtrack()  # 递归搜索后续位置
+            path.pop()  # 撤销路径修改
+            used[index] = False  # 恢复可用状态
+
+    backtrack()  # 从空路径开始搜索
+    return results  # 返回全部排列
+\end{pycode}
+
+\textbf{回溯模板：}选择 $\rightarrow$ 递归 $\rightarrow$ 撤销。进入递归前后的状态必须完全对称。
+
+\section{题型：最少硬币数凑出目标金额}
+\begin{pycode}
+def min_coins(coins: list[int], amount: int) -> int:  # 返回最少硬币数
+    impossible = amount + 1  # 最多使用 amount 个面值 1，故该值表示无解
+    dp = [0] + [impossible] * amount  # dp[x] 表示凑出 x 的最少硬币数
+    for current in range(1, amount + 1):  # 按金额从小到大求解
+        for coin in coins:  # 尝试最后一枚硬币
+            if coin <= current:  # 剩余金额非负
+                dp[current] = min(dp[current], dp[current - coin] + 1)  # 使用最优子问题更新
+    return -1 if dp[amount] == impossible else dp[amount]  # 按约定返回答案
+\end{pycode}
+
+\textbf{状态定义比转移式更重要：}\texttt{dp[x]} 的语义、初始化和遍历顺序共同决定正确性。
+
+\section{题型：最长递增子序列的长度}
+\begin{pycode}
+from bisect import bisect_left  # 二分查找第一个不小于目标的位置
+
+
+def length_of_lis(nums: list[int]) -> int:  # 返回严格递增子序列长度
+    tails: list[int] = []  # tails[i] 是长度 i+1 子序列的最小结尾
+    for value in nums:  # 逐个处理元素
+        index = bisect_left(tails, value)  # 找到 value 应替换的位置
+        if index == len(tails):  # value 大于所有结尾
+            tails.append(value)  # 最长长度增加一
+        else:  # 存在不小于 value 的结尾
+            tails[index] = value  # 用更小结尾提高未来扩展机会
+    return len(tails)  # tails 不一定是实际子序列，但长度正确
+\end{pycode}
+
+\complexity{时间 $O(n\log n)$，空间 $O(n)$。关键不变量是 \texttt{tails} 单调递增且每个位置结尾最小。}
+
+\chapter{算法题的统一调试法}
+
+\section{四步检查}
+\begin{enumerate}
+  \item 写出最小输入、空输入、单元素、重复元素和极端顺序；
+  \item 在纸上列出每轮循环前后的不变量；
+  \item 打印或断点观察关键状态，不要打印所有局部变量；
+  \item 用慢但显然正确的暴力解在小随机数据上做 differential testing。
+\end{enumerate}
+
+\section{暴力解对拍示例}
+\begin{pycode}
+from random import Random  # 使用局部随机数生成器保证可复现
+
+
+def brute_two_sum_exists(nums: list[int], target: int) -> bool:  # 明显正确的 O(n^2) 版本
+    return any(nums[i] + nums[j] == target for i in range(len(nums)) for j in range(i + 1, len(nums)))  # 穷举所有下标对
+
+
+def has_two_sum(nums: list[int], target: int) -> bool:  # 待验证的 O(n) 实现
+    seen: set[int] = set()  # 保存已经扫描的数值
+    for value in nums:  # 逐个扫描输入
+        if target - value in seen:  # 左侧存在当前补数
+            return True  # 找到一对后立即返回
+        seen.add(value)  # 当前值加入已扫描集合
+    return False  # 扫描结束仍未找到
+
+
+def test_random_cases() -> None:  # 随机比较快慢实现
+    rng = Random(0)  # 固定随机种子
+    for _ in range(1000):  # 生成一千个小测试
+        nums = [rng.randint(-5, 5) for _ in range(rng.randint(0, 8))]  # 随机小数组
+        target = rng.randint(-10, 10)  # 随机目标值
+        expected = brute_two_sum_exists(nums, target)  # 暴力解作为真值
+        actual = has_two_sum(nums, target)  # 调用待验证的快速实现
+        assert actual == expected, (nums, target, actual, expected)  # 失败时输出完整反例
+\end{pycode}
+
+\habit{算法题训练的目标不是刷数量，而是让你能在 10 分钟内写出状态定义、边界和可验证实现。}
+
+\part{NumPy 与 PyTorch：把数学翻译成可靠代码}
+
+\chapter{NumPy：shape 是第一公民}
+
+\section{数组、轴与广播}
+\begin{pycode}
+import numpy as np  # 导入 NumPy 并使用通用别名 np
+
+
+x = np.array([[1.0, 2.0], [3.0, 4.0]])  # shape 为 [2, 2] 的矩阵
+column_mean = x.mean(axis=0, keepdims=True)  # 沿样本轴求均值，保留 shape [1, 2]
+centered = x - column_mean  # [2, 2] 减 [1, 2]，在行维广播
+covariance = centered.T @ centered / x.shape[0]  # 计算二阶矩矩阵 [2, 2]
+\end{pycode}
+
+\textbf{广播检查法：}从最右维开始比较，两维相同或其中一维为 1 才能广播。\texttt{keepdims=True} 常用于保留可广播轴。
+
+\section{不要用 Python 循环模拟矩阵运算}
+\begin{pycode}
+import numpy as np  # 导入 NumPy
+
+
+def pairwise_squared_distance(x: np.ndarray, y: np.ndarray) -> np.ndarray:  # x:[n,d], y:[m,d]
+    x_norm = np.sum(x * x, axis=1, keepdims=True)  # 每个 x 行的平方范数 [n,1]
+    y_norm = np.sum(y * y, axis=1, keepdims=True).T  # 每个 y 行的平方范数 [1,m]
+    distances = x_norm + y_norm - 2.0 * (x @ y.T)  # 展开 ||x-y||^2 得 [n,m]
+    return np.maximum(distances, 0.0)  # 消除浮点误差产生的微小负数
+\end{pycode}
+
+\section{索引、副本与 view}
+\begin{pycode}
+import numpy as np  # 导入 NumPy
+
+
+x = np.arange(10)  # 创建 0 到 9 的数组
+view = x[2:6]  # 基本切片通常共享底层数据
+view[0] = 99  # 修改 view 会影响 x[2]
+copy = x[[1, 3, 5]]  # 花式索引通常返回副本
+copy[0] = -1  # 修改 copy 不影响 x
+\end{pycode}
+
+\debugtip{怀疑数据被意外修改时，检查 \texttt{array.base}、写时机和是否需要显式 \texttt{copy()}。不要到处复制；只在所有权边界复制。}
+
+\chapter{数值稳定与随机性}
+
+\section{稳定 softmax}
+\begin{pycode}
+import numpy as np  # 导入 NumPy
+
+
+def softmax(logits: np.ndarray, axis: int = -1) -> np.ndarray:  # 在指定轴归一化
+    shifted = logits - np.max(logits, axis=axis, keepdims=True)  # 减去最大值防止 exp 溢出
+    exp_values = np.exp(shifted)  # 指数值均不大于 1
+    denominator = np.sum(exp_values, axis=axis, keepdims=True)  # 计算归一化常数
+    return exp_values / denominator  # 广播除法得到概率
+\end{pycode}
+
+平移不改变 softmax：分子分母同时乘 $e^{-c}$，比例保持不变。
+
+\section{log-sum-exp}
+\begin{pycode}
+import numpy as np  # 导入 NumPy
+
+
+def logsumexp(values: np.ndarray, axis: int = -1) -> np.ndarray:  # 稳定计算 log(sum(exp(x)))
+    maximum = np.max(values, axis=axis, keepdims=True)  # 提取每组最大值
+    stable_sum = np.sum(np.exp(values - maximum), axis=axis, keepdims=True)  # 在稳定范围求和
+    result = maximum + np.log(stable_sum)  # 把平移量加回来
+    return np.squeeze(result, axis=axis)  # 删除用于广播的单维轴
+\end{pycode}
+
+\section{局部随机数生成器}
+\begin{pycode}
+import numpy as np  # 导入 NumPy
+
+
+def bootstrap_mean(values: np.ndarray, repeats: int, seed: int) -> np.ndarray:  # 返回 bootstrap 均值
+    rng = np.random.default_rng(seed)  # 创建不污染全局状态的生成器
+    indices = rng.integers(0, len(values), size=(repeats, len(values)))  # 生成重采样下标
+    samples = values[indices]  # 得到 shape [repeats, n] 的样本
+    return samples.mean(axis=1)  # 每行计算一次 bootstrap 均值
+\end{pycode}
+
+\habit{函数需要随机性时显式接收 seed 或 rng。不要在模块导入时设置全局随机种子，也不要把“可复现”误解为所有 GPU 算子绝对确定。}
+
+\chapter{PyTorch 张量与 autograd}
+
+\section{张量创建和设备}
+\begin{pycode}
+import torch  # 导入 PyTorch
+
+
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")  # 自动选择可用设备
+x = torch.randn(32, 128, device=device)  # 创建 shape [batch, hidden] 的张量
+w = torch.randn(128, 64, device=device, requires_grad=True)  # 创建可训练权重
+y = x @ w  # 矩阵乘法得到 shape [32, 64]
+loss = y.square().mean()  # 构造标量损失
+loss.backward()  # 反向计算 d loss / d w
+gradient = w.grad  # 读取与 w 同 shape 的梯度
+\end{pycode}
+
+\section{计算图与 detach}
+\begin{pycode}
+import torch  # 导入 PyTorch
+
+
+x = torch.tensor([2.0], requires_grad=True)  # 创建需要梯度的叶子张量
+y = x.square()  # y = x^2，记录在计算图中
+z = 3.0 * y  # z = 3x^2，继续扩展图
+z.backward()  # 在标量 z 上启动反向传播
+print(x.grad)  # x=2 时梯度 6x=12
+logged_value = float(z.detach())  # 脱离图后转换成普通浮点数用于日志
+\end{pycode}
+
+\warning{训练中把 loss 写成 \texttt{float(loss)} 再参与后续计算会切断梯度。日志值可以 detach，优化目标不能。}
+
+\section{shape 断言}
+\begin{pycode}
+import torch  # 导入 PyTorch
+
+
+def attention_scores(q: torch.Tensor, k: torch.Tensor) -> torch.Tensor:  # q,k:[B,H,T,D]
+    if q.ndim != 4 or k.ndim != 4:  # 验证张量阶数
+        raise ValueError("q and k must have shape [B,H,T,D]")  # 给出期望契约
+    if q.shape[:-2] != k.shape[:-2] or q.shape[-1] != k.shape[-1]:  # 检查 batch、head 和特征维
+        raise ValueError(f"incompatible shapes: q={q.shape}, k={k.shape}")  # 报告实际 shape
+    scale = q.shape[-1] ** -0.5  # 计算 1/sqrt(D)
+    return torch.matmul(q, k.transpose(-2, -1)) * scale  # 返回 [B,H,Tq,Tk]
+\end{pycode}
+
+\chapter{用 nn.Module 写可维护模型}
+
+\section{一个小型分类器}
+\begin{pycode}
+import torch  # 导入 PyTorch
+from torch import nn  # 导入神经网络模块
+
+
+class MLPClassifier(nn.Module):  # 继承 nn.Module 以注册参数
+    def __init__(self, input_dim: int, hidden_dim: int, num_classes: int) -> None:  # 接收结构超参数
+        super().__init__()  # 初始化父类内部状态
+        self.network = nn.Sequential(  # 顺序组合各层
+            nn.Linear(input_dim, hidden_dim),  # 输入映射到隐藏层
+            nn.GELU(),  # 引入非线性
+            nn.Linear(hidden_dim, num_classes),  # 输出每类 logit
+        )  # 完成 Sequential 定义
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:  # 定义前向传播
+        if x.ndim != 2:  # 期望输入为 [batch, feature]
+            raise ValueError(f"expected rank-2 input, got {x.shape}")  # 早期暴露 shape 错误
+        return self.network(x)  # 返回 [batch, num_classes]
+\end{pycode}
+
+\section{训练一步}
+\begin{pycode}
+import torch  # 导入 PyTorch
+from torch import nn  # 导入 nn 类型
+
+
+def train_step(  # 定义单步训练函数
+    model: nn.Module,  # 待训练模型
+    batch: tuple[torch.Tensor, torch.Tensor],  # 特征与标签
+    optimizer: torch.optim.Optimizer,  # 优化器接口
+    criterion: nn.Module,  # 损失函数
+) -> float:  # 返回普通浮点损失
+    model.train()  # 打开 dropout 等训练行为
+    inputs, labels = batch  # 解包 batch
+    optimizer.zero_grad(set_to_none=True)  # 清空上一步梯度并减少无用写入
+    logits = model(inputs)  # 前向得到类别 logits
+    loss = criterion(logits, labels)  # 计算标量损失
+    loss.backward()  # 反向计算参数梯度
+    torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)  # 裁剪全局梯度范数
+    optimizer.step()  # 根据梯度更新参数
+    return float(loss.detach())  # 返回日志值
+\end{pycode}
+
+\section{评测时关闭梯度}
+\begin{pycode}
+import torch  # 导入 PyTorch
+from torch import nn  # 导入模型类型
+
+
+@torch.inference_mode()  # 关闭 autograd 并启用推理优化
+def accuracy(model: nn.Module, batch: tuple[torch.Tensor, torch.Tensor]) -> float:  # 计算准确率
+    model.eval()  # 切换 dropout 和归一化层到评测模式
+    inputs, labels = batch  # 解包输入和标签
+    predictions = model(inputs).argmax(dim=-1)  # 选择最大 logit 的类别
+    correct = (predictions == labels).float().mean()  # 计算 batch 平均准确率
+    return float(correct)  # 转成普通浮点数
+\end{pycode}
+
+\researchtip{\texttt{model.eval()} 不会关闭梯度，\texttt{torch.no\_grad()} 也不会切换 dropout。评测通常两者都需要。}
+
+\chapter{Dataset、DataLoader 与批处理契约}
+
+\section{一个明确的数据样本类型}
+\begin{pycode}
+from dataclasses import dataclass  # 用 dataclass 表达样本
+import torch  # 导入 PyTorch
+from torch.utils.data import Dataset  # 导入数据集基类
+
+
+@dataclass(frozen=True)  # 生成创建后不可修改的样本对象
+class Example:  # 原始样本结构
+    text: str  # 输入文本
+    label: int  # 整数类别
+
+
+class EncodedDataset(Dataset[dict[str, torch.Tensor]]):  # 每个元素返回张量字典
+    def __init__(self, examples: list[Example], tokenizer: object) -> None:  # 保存数据与 tokenizer
+        self.examples = examples  # 原始样本列表
+        self.tokenizer = tokenizer  # 外部注入 tokenizer
+
+    def __len__(self) -> int:  # DataLoader 需要数据集大小
+        return len(self.examples)  # 返回样本数
+
+    def __getitem__(self, index: int) -> dict[str, torch.Tensor]:  # 编码单个样本
+        example = self.examples[index]  # 根据下标取原始样本
+        encoded = self.tokenizer(example.text)  # 调用 tokenizer 得到编码
+        return {"input_ids": encoded, "label": torch.tensor(example.label)}  # 返回命名字段
+\end{pycode}
+
+\section{collate 函数控制 batch shape}
+\begin{pycode}
+import torch  # 导入 PyTorch
+
+
+def collate_examples(items: list[dict[str, torch.Tensor]], pad_id: int) -> dict[str, torch.Tensor]:  # 合并变长样本
+    max_length = max(item["input_ids"].numel() for item in items)  # 找到当前 batch 最大长度
+    input_ids = torch.full((len(items), max_length), pad_id, dtype=torch.long)  # 创建 padding 后张量
+    attention_mask = torch.zeros_like(input_ids)  # 0 表示 padding 位置
+    labels = torch.empty(len(items), dtype=torch.long)  # 预分配标签
+    for row, item in enumerate(items):  # 逐个写入预分配张量
+        length = item["input_ids"].numel()  # 当前序列长度
+        input_ids[row, :length] = item["input_ids"]  # 复制有效 token
+        attention_mask[row, :length] = 1  # 标记有效位置
+        labels[row] = item["label"]  # 写入标签
+    return {"input_ids": input_ids, "attention_mask": attention_mask, "labels": labels}  # 返回 batch
+\end{pycode}
+
+\habit{Dataset 负责“一个样本是什么”，collate 负责“多个样本如何组成 batch”。不要把 padding、随机增强和模型前向全部塞进 Dataset。}
+
+\part{从单文件实验到多文件科研项目}
+
+\chapter{先写一个能验证想法的单文件实验}
+
+\section{单文件不是低水平，失控的单文件才是}
+早期 pilot 应尽快验证科学问题。下面的结构足够容纳一个小实验：配置、随机种子、数据、模型、训练、评测和保存均有明确边界。
+
+\begin{pycode}
+from dataclasses import asdict, dataclass  # 配置可序列化为字典
+import json  # 保存实验结果
+from pathlib import Path  # 处理输出路径
+import random  # 设置 Python 随机种子
+
+import numpy as np  # 设置 NumPy 随机种子
+import torch  # 训练模型
+from torch import nn  # 构建网络层
+
+
+@dataclass(frozen=True)  # 生成不可变实验配置
+class Config:  # 集中声明实验参数
+    seed: int = 0  # 随机种子
+    input_dim: int = 16  # 输入特征维数
+    hidden_dim: int = 32  # 隐藏层维数
+    num_classes: int = 3  # 类别数
+    learning_rate: float = 1e-3  # 优化器学习率
+    epochs: int = 20  # 训练轮数
+    output_dir: Path = Path("outputs/pilot")  # 结果目录
+
+
+def seed_everything(seed: int) -> None:  # 集中设置可控随机源
+    random.seed(seed)  # Python 标准库随机数
+    np.random.seed(seed)  # 旧式 NumPy 全局随机数
+    torch.manual_seed(seed)  # PyTorch CPU 与当前设备随机数
+
+
+def make_data(config: Config) -> tuple[torch.Tensor, torch.Tensor]:  # 生成可复现玩具数据
+    generator = torch.Generator().manual_seed(config.seed)  # 创建局部生成器
+    features = torch.randn(256, config.input_dim, generator=generator)  # 生成输入矩阵
+    labels = torch.randint(config.num_classes, (256,), generator=generator)  # 生成整数标签
+    return features, labels  # 返回数据元组
+
+
+def build_model(config: Config) -> nn.Module:  # 从配置构建模型
+    return nn.Sequential(  # 返回顺序网络
+        nn.Linear(config.input_dim, config.hidden_dim),  # 输入层
+        nn.GELU(),  # 非线性激活
+        nn.Linear(config.hidden_dim, config.num_classes),  # 分类输出层
+    )  # 完成模型定义
+
+
+def train(model: nn.Module, features: torch.Tensor, labels: torch.Tensor, config: Config) -> list[float]:  # 训练模型
+    optimizer = torch.optim.AdamW(model.parameters(), lr=config.learning_rate)  # 创建优化器
+    criterion = nn.CrossEntropyLoss()  # 创建交叉熵损失
+    history: list[float] = []  # 保存每轮损失
+    for _ in range(config.epochs):  # 重复训练指定轮数
+        optimizer.zero_grad(set_to_none=True)  # 清除旧梯度
+        logits = model(features)  # 前向计算 logits
+        loss = criterion(logits, labels)  # 计算监督损失
+        loss.backward()  # 反向传播
+        optimizer.step()  # 更新参数
+        history.append(float(loss.detach()))  # 保存普通浮点损失
+    return history  # 返回训练曲线
+
+
+@torch.inference_mode()  # 关闭梯度记录并启用推理优化
+def evaluate(model: nn.Module, features: torch.Tensor, labels: torch.Tensor) -> float:  # 计算训练集准确率示例
+    model.eval()  # 切换评测模式
+    predictions = model(features).argmax(dim=-1)  # 得到预测类别
+    return float((predictions == labels).float().mean())  # 返回平均准确率
+
+
+def save_result(config: Config, losses: list[float], accuracy: float) -> None:  # 保存结构化结果
+    config.output_dir.mkdir(parents=True, exist_ok=True)  # 创建输出目录
+    result = {"config": asdict(config), "losses": losses, "accuracy": accuracy}  # 构造结果字典
+    path = config.output_dir / "result.json"  # 构造输出文件路径
+    path.write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")  # 写入格式化 JSON
+
+
+def main() -> None:  # 组织端到端实验
+    config = Config()  # 创建默认配置
+    seed_everything(config.seed)  # 固定随机性
+    features, labels = make_data(config)  # 构造数据
+    model = build_model(config)  # 构造模型
+    losses = train(model, features, labels, config)  # 运行训练
+    accuracy = evaluate(model, features, labels)  # 运行评测
+    save_result(config, losses, accuracy)  # 保存配置和结果
+    print(f"final_loss={losses[-1]:.4f} accuracy={accuracy:.2%}")  # 输出摘要
+
+
+if __name__ == "__main__":  # 仅直接运行时启动实验
+    main()  # 执行主流程
+\end{pycode}
+
+\researchtip{这段脚本适合验证代码路径，不适合声称模型有效：它没有 train/validation 划分，标签是随机的。科研代码必须区分“工程 smoke test”和“科学证据”。}
+
+\chapter{何时应该拆文件}
+
+\section{四个拆分信号}
+\begin{enumerate}
+  \item 同一函数被多个实验复用；
+  \item 一个文件同时承担数据、模型、训练与 CLI 多种职责；
+  \item 测试某段逻辑必须启动整个训练；
+  \item 修改一种模型时频繁碰到无关代码。
+\end{enumerate}
+
+\section{目标目录树}
+\begin{treecode}
+python-llm-research/
+  pyproject.toml
+  configs/
+    baseline.json
+  scripts/
+    train.py
+    evaluate.py
+  src/
+    llm_research/
+      __init__.py
+      config.py
+      data.py
+      models.py
+      metrics.py
+      trainer.py
+      registry.py
+      cli.py
+  tests/
+    test_config.py
+    test_metrics.py
+    test_trainer.py
+  outputs/
+    ...
+\end{treecode}
+
+\section{依赖方向}
+\begin{treecode}
+scripts / cli
+      |
+      v
+trainer ----> metrics
+   |            ^
+   v            |
+models <------ data
+   ^
+   |
+ config
+
+规则：底层模块不反向导入 scripts；metrics 不应启动 trainer。
+\end{treecode}
+
+\essence{拆文件不是按代码长度切块，而是按变化原因和依赖方向切边界。}
+
+\chapter{pyproject 与 src 布局}
+
+\section{项目元数据}
+下面是最小 \texttt{pyproject.toml}。TOML 中每行也附带注释。
+
+\begin{pycode}
+[build-system]  # 声明构建后端
+requires = ["setuptools>=68"]  # 构建项目所需工具
+build-backend = "setuptools.build_meta"  # 使用 setuptools 标准后端
+
+[project]  # 项目基本信息
+name = "llm-research"  # 安装包名称
+version = "0.1.0"  # 当前版本号
+requires-python = ">=3.11"  # 支持的 Python 下界
+dependencies = ["numpy", "torch"]  # 运行时依赖
+
+[project.optional-dependencies]  # 非运行时依赖分组
+dev = ["pytest", "ruff", "mypy"]  # 测试、格式和类型检查工具
+
+[project.scripts]  # 安装后生成命令行入口
+llm-train = "llm_research.cli:main"  # 命令映射到 Python 函数
+
+[tool.setuptools.packages.find]  # 配置包发现路径
+where = ["src"]  # 只在 src 目录查找包
+
+[tool.pytest.ini_options]  # pytest 配置
+testpaths = ["tests"]  # 测试目录
+addopts = "-q"  # 默认简洁输出
+
+[tool.ruff]  # Ruff 代码检查配置
+line-length = 100  # 统一最大行宽
+\end{pycode}
+
+\section{为什么用 src 布局}
+它迫使测试导入“已安装的包”，避免项目根目录偶然进入 \texttt{sys.path} 后掩盖缺失依赖或错误导入。开发时使用可编辑安装：\texttt{python -m pip install -e .}。
+
+\habit{运行包内模块优先使用 \texttt{python -m package.module}，不要靠修改 \texttt{sys.path} 或依赖当前工作目录。}
+
+\chapter{配置模块：让实验参数可验证}
+
+\section{src/llm\_research/config.py}
+\begin{pycode}
+from dataclasses import dataclass  # 声明结构化配置
+import json  # 解析 JSON 配置文件
+from pathlib import Path  # 表达文件路径
+from typing import Any  # 表达解析前的动态 JSON 值
+
+
+@dataclass(frozen=True, slots=True)  # 生成不可变且限制属性集合的配置
+class TrainConfig:  # 训练配置对象
+    seed: int  # 随机种子
+    input_dim: int  # 输入维数
+    hidden_dim: int  # 隐藏维数
+    num_classes: int  # 类别数
+    learning_rate: float  # 学习率
+    epochs: int  # 训练轮数
+    output_dir: Path  # 输出路径
+    model_type: str = "mlp"  # 模型注册名称
+
+    def validate(self) -> None:  # 集中验证跨字段约束
+        if min(self.input_dim, self.hidden_dim, self.num_classes) <= 0:  # 各维数必须为正
+            raise ValueError("all dimensions must be positive")  # 拒绝非法维数
+        if self.learning_rate <= 0:  # 学习率必须为正
+            raise ValueError("learning_rate must be positive")  # 给出字段错误
+        if self.epochs <= 0:  # 至少训练一轮
+            raise ValueError("epochs must be positive")  # 拒绝空训练
+
+
+def from_dict(raw: dict[str, Any]) -> TrainConfig:  # 把动态字典转成静态配置
+    config = TrainConfig(  # 显式列出字段，避免静默接受拼写错误
+        seed=int(raw["seed"]),  # 转换随机种子
+        input_dim=int(raw["input_dim"]),  # 转换输入维数
+        hidden_dim=int(raw["hidden_dim"]),  # 转换隐藏维数
+        num_classes=int(raw["num_classes"]),  # 转换类别数
+        learning_rate=float(raw["learning_rate"]),  # 转换学习率
+        epochs=int(raw["epochs"]),  # 转换轮数
+        output_dir=Path(raw["output_dir"]),  # 转换路径
+        model_type=str(raw.get("model_type", "mlp")),  # 读取可选模型名
+    )  # 完成配置构造
+    config.validate()  # 构造后立即验证
+    return config  # 返回可信配置
+
+
+def load_config(path: Path) -> TrainConfig:  # 从 JSON 文件加载配置
+    raw = json.loads(path.read_text(encoding="utf-8"))  # 读取并解析文本
+    if not isinstance(raw, dict):  # 顶层必须是对象
+        raise TypeError("config root must be a JSON object")  # 拒绝列表等格式
+    return from_dict(raw)  # 复用字典转换逻辑
+\end{pycode}
+
+\section{configs/baseline.json}
+\begin{pycode}
+{  # JSON 顶层对象开始
+  "seed": 0,  # 随机种子
+  "input_dim": 16,  # 输入维数
+  "hidden_dim": 32,  # 隐藏维数
+  "num_classes": 3,  # 类别数
+  "learning_rate": 0.001,  # 学习率
+  "epochs": 20,  # 训练轮数
+  "output_dir": "outputs/baseline",  # 输出目录
+  "model_type": "mlp"  # 模型注册名
+}  # JSON 对象结束
+\end{pycode}
+
+\chapter{模型注册与可扩展构造}
+
+\section{src/llm\_research/models.py}
+\begin{pycode}
+import torch  # 导入 PyTorch
+from torch import nn  # 导入神经网络模块
+
+from .config import TrainConfig  # 使用包内绝对角色明确的相对导入
+
+
+class MLP(nn.Module):  # 多层感知机基线
+    def __init__(self, config: TrainConfig) -> None:  # 从统一配置构建
+        super().__init__()  # 初始化父类
+        self.layers = nn.Sequential(  # 定义顺序网络
+            nn.Linear(config.input_dim, config.hidden_dim),  # 输入投影
+            nn.GELU(),  # 非线性层
+            nn.Linear(config.hidden_dim, config.num_classes),  # 输出分类 logits
+        )  # 完成层定义
+
+    def forward(self, inputs: torch.Tensor) -> torch.Tensor:  # 输入 shape [B,D]
+        return self.layers(inputs)  # 输出 shape [B,C]
+
+
+class LinearBaseline(nn.Module):  # 更简单的线性强基线
+    def __init__(self, config: TrainConfig) -> None:  # 接收相同配置接口
+        super().__init__()  # 初始化父类
+        self.output = nn.Linear(config.input_dim, config.num_classes)  # 单层分类器
+
+    def forward(self, inputs: torch.Tensor) -> torch.Tensor:  # 定义前向
+        return self.output(inputs)  # 返回分类 logits
+\end{pycode}
+
+\section{src/llm\_research/registry.py}
+\begin{pycode}
+from collections.abc import Callable  # 构造器是可调用对象
+
+from torch import nn  # 模型统一返回 nn.Module
+
+from .config import TrainConfig  # 导入配置类型
+from .models import LinearBaseline, MLP  # 导入具体模型
+
+
+ModelFactory = Callable[[TrainConfig], nn.Module]  # 给构造器类型起名
+
+
+MODEL_REGISTRY: dict[str, ModelFactory] = {  # 名称到构造器的显式映射
+    "linear": LinearBaseline,  # 线性基线
+    "mlp": MLP,  # MLP 模型
+}  # 完成注册表
+
+
+def build_model(config: TrainConfig) -> nn.Module:  # 根据配置选择模型
+    try:  # 捕获未知模型名
+        factory = MODEL_REGISTRY[config.model_type]  # 查找构造器
+    except KeyError as exc:  # 注册名不存在
+        choices = ", ".join(sorted(MODEL_REGISTRY))  # 构造可选项文本
+        raise ValueError(f"unknown model_type={config.model_type!r}; choose from {choices}") from exc  # 给出友好错误
+    return factory(config)  # 调用统一构造器接口
+\end{pycode}
+
+\habit{显式小注册表比反射、动态 import 和复杂插件系统更容易读。只有候选很多且由外部扩展时才升级机制。}
+
+\chapter{数据、指标与训练器}
+
+\section{src/llm\_research/data.py}
+\begin{pycode}
+import torch  # 导入 PyTorch
+
+from .config import TrainConfig  # 导入配置类型
+
+
+def make_toy_data(config: TrainConfig) -> tuple[torch.Tensor, torch.Tensor]:  # 生成 smoke-test 数据
+    generator = torch.Generator().manual_seed(config.seed)  # 使用局部随机生成器
+    features = torch.randn(256, config.input_dim, generator=generator)  # 特征矩阵 [N,D]
+    teacher = torch.randn(config.input_dim, config.num_classes, generator=generator)  # 固定教师权重 [D,C]
+    labels = (features @ teacher).argmax(dim=-1)  # 用可学习规则生成标签 [N]
+    return features, labels  # 返回特征与标签
+\end{pycode}
+
+\section{src/llm\_research/metrics.py}
+\begin{pycode}
+import torch  # 导入 PyTorch
+
+
+def accuracy(logits: torch.Tensor, labels: torch.Tensor) -> torch.Tensor:  # 返回标量张量
+    if logits.ndim != 2:  # logits 应为 [B,C]
+        raise ValueError(f"expected logits [B,C], got {logits.shape}")  # 报告 shape
+    if labels.shape != logits.shape[:1]:  # labels 应为 [B]
+        raise ValueError(f"expected labels [B], got {labels.shape}")  # 报告标签 shape
+    predictions = logits.argmax(dim=-1)  # 选择每行最大 logit
+    return (predictions == labels).float().mean()  # 返回平均准确率
+\end{pycode}
+
+\section{src/llm\_research/trainer.py}
+\begin{pycode}
+from dataclasses import dataclass  # 保存训练结果
+
+import torch  # 导入 PyTorch
+from torch import nn  # 导入模型与损失类型
+
+from .config import TrainConfig  # 导入配置
+from .metrics import accuracy  # 导入指标函数
+
+
+@dataclass(frozen=True)  # 生成不可变训练结果对象
+class TrainResult:  # 训练输出契约
+    losses: list[float]  # 每轮损失
+    accuracy: float  # 最终准确率
+
+
+def train(  # 训练一个完整实验
+    model: nn.Module,  # 待训练模型
+    features: torch.Tensor,  # 输入特征 [N,D]
+    labels: torch.Tensor,  # 标签 [N]
+    config: TrainConfig,  # 实验配置
+) -> TrainResult:  # 返回结构化结果
+    optimizer = torch.optim.AdamW(model.parameters(), lr=config.learning_rate)  # 创建优化器
+    criterion = nn.CrossEntropyLoss()  # 创建分类损失
+    losses: list[float] = []  # 保存损失曲线
+    model.train()  # 切换训练模式
+    for _ in range(config.epochs):  # 运行指定轮数
+        optimizer.zero_grad(set_to_none=True)  # 清空梯度
+        logits = model(features)  # 前向计算
+        loss = criterion(logits, labels)  # 计算损失
+        loss.backward()  # 反向传播
+        optimizer.step()  # 更新参数
+        losses.append(float(loss.detach()))  # 保存日志值
+    model.eval()  # 切换评测模式
+    with torch.inference_mode():  # 关闭梯度
+        final_accuracy = float(accuracy(model(features), labels))  # 计算最终准确率
+    return TrainResult(losses=losses, accuracy=final_accuracy)  # 返回不可变结果对象
+\end{pycode}
+
+\chapter{CLI 与入口脚本}
+
+\section{src/llm\_research/cli.py}
+\begin{pycode}
+import argparse  # 解析命令行参数
+from dataclasses import asdict  # 把结果对象转成字典
+import json  # 序列化结果
+from pathlib import Path  # 表达配置路径
+
+from .config import load_config  # 加载配置
+from .data import make_toy_data  # 构造数据
+from .registry import build_model  # 构造模型
+from .trainer import train  # 运行训练
+
+
+def parse_args() -> argparse.Namespace:  # 单独解析 CLI 便于测试
+    parser = argparse.ArgumentParser(description="Run a small research experiment")  # 创建解析器
+    parser.add_argument("--config", type=Path, required=True)  # 要求提供配置路径
+    return parser.parse_args()  # 解析当前命令行
+
+
+def main() -> None:  # 命令行入口
+    args = parse_args()  # 读取用户参数
+    config = load_config(args.config)  # 加载并验证配置
+    features, labels = make_toy_data(config)  # 准备数据
+    model = build_model(config)  # 根据注册名构建模型
+    result = train(model, features, labels, config)  # 运行训练
+    config.output_dir.mkdir(parents=True, exist_ok=True)  # 创建结果目录
+    output_path = config.output_dir / "result.json"  # 确定结果文件
+    output_path.write_text(json.dumps(asdict(result), indent=2), encoding="utf-8")  # 保存训练结果
+    print(f"saved result to {output_path}")  # 告知用户输出位置
+
+
+if __name__ == "__main__":  # 允许 python -m llm_research.cli 运行
+    main()  # 启动 CLI
+\end{pycode}
+
+\section{scripts/train.py 是否还需要}
+如果 \texttt{pyproject.toml} 已提供 \texttt{llm-train} 命令，脚本可以省略。若集群调度器要求实际文件，可保留极薄入口：
+
+\begin{pycode}
+from llm_research.cli import main  # 从已安装包导入唯一入口
+
+
+if __name__ == "__main__":  # 直接运行脚本时生效
+    main()  # 不在脚本中复制训练逻辑
+\end{pycode}
+
+\chapter{测试：让修改变得大胆}
+
+\section{tests/test\_metrics.py}
+\begin{pycode}
+import torch  # 构造测试张量
+
+from llm_research.metrics import accuracy  # 导入待测函数
+
+
+def test_accuracy_all_correct() -> None:  # 测试全部预测正确
+    logits = torch.tensor([[3.0, 1.0], [0.0, 2.0]])  # 两个样本的 logits
+    labels = torch.tensor([0, 1])  # 对应正确类别
+    actual = accuracy(logits, labels)  # 调用指标函数
+    assert torch.isclose(actual, torch.tensor(1.0))  # 检查准确率为 1
+
+
+def test_accuracy_half_correct() -> None:  # 测试一半预测正确
+    logits = torch.tensor([[3.0, 1.0], [2.0, 0.0]])  # 第二个样本预测为 0
+    labels = torch.tensor([0, 1])  # 第二个真实类别为 1
+    actual = accuracy(logits, labels)  # 计算准确率
+    assert torch.isclose(actual, torch.tensor(0.5))  # 检查结果为 0.5
+\end{pycode}
+
+\section{tests/test\_trainer.py}
+\begin{pycode}
+from pathlib import Path  # 构造临时配置路径字段
+
+import torch  # 设置随机种子
+
+from llm_research.config import TrainConfig  # 导入配置
+from llm_research.data import make_toy_data  # 导入数据函数
+from llm_research.registry import build_model  # 导入模型构造器
+from llm_research.trainer import train  # 导入训练函数
+
+
+def test_training_reduces_loss() -> None:  # 测试训练的最低行为契约
+    config = TrainConfig(0, 8, 16, 3, 1e-2, 30, Path("unused"), "mlp")  # 创建小配置
+    torch.manual_seed(config.seed)  # 固定模型初始化
+    features, labels = make_toy_data(config)  # 生成可学习数据
+    model = build_model(config)  # 构造模型
+    result = train(model, features, labels, config)  # 运行训练
+    assert result.losses[-1] < result.losses[0]  # 检查末轮损失低于首轮
+    assert result.accuracy > 0.6  # 检查模型明显优于随机猜测
+\end{pycode}
+
+\researchtip{测试应验证行为契约，不要把每个浮点数锁死。研究代码最重要的测试包括 shape、mask、数据泄漏、保存加载一致性、梯度非零和评测解析。}
+
+\part{成为代码高手：调试、测试、性能与仓库阅读}
+
+\chapter{调试：先缩小问题，再解释问题}
+
+\section{最有效的五层定位}
+\begin{enumerate}
+  \item 先确认运行的是哪个仓库、解释器、配置和 checkpoint；
+  \item 把错误缩小到最小 batch 或最小函数；
+  \item 检查输入类型、shape、dtype、device、范围和 NaN；
+  \item 沿真实调用链从入口追到失败点；
+  \item 修复后补一个能复现旧错误的测试。
+\end{enumerate}
+
+\section{高信息量断言}
+\begin{pycode}
+import torch  # 导入 PyTorch
+
+
+def validate_batch(batch: dict[str, torch.Tensor]) -> None:  # 验证训练 batch 契约
+    required = {"input_ids", "attention_mask", "labels"}  # 定义必要字段
+    missing = required - batch.keys()  # 计算缺失字段集合
+    if missing:  # 存在缺失字段
+        raise KeyError(f"missing batch fields: {sorted(missing)}")  # 输出稳定排序后的字段名
+    input_ids = batch["input_ids"]  # 取 token 张量
+    mask = batch["attention_mask"]  # 取 attention mask
+    labels = batch["labels"]  # 取标签
+    if input_ids.shape != mask.shape:  # token 与 mask 必须逐位置对应
+        raise ValueError(f"shape mismatch: ids={input_ids.shape}, mask={mask.shape}")  # 报告实际 shape
+    if labels.shape != input_ids.shape:  # next-token labels 应与输入同 shape
+        raise ValueError(f"shape mismatch: ids={input_ids.shape}, labels={labels.shape}")  # 报告标签 shape
+    if input_ids.dtype != torch.long:  # embedding 下标必须是整数
+        raise TypeError(f"input_ids must be int64, got {input_ids.dtype}")  # 报告实际 dtype
+    if not torch.isfinite(labels.float()).all():  # 检查非有限值
+        raise ValueError("labels contain NaN or Inf")  # 阻止污染训练
+\end{pycode}
+
+\section{breakpoint 与最小现场}
+在可疑行前写 \texttt{breakpoint()}，运行后检查 \texttt{变量名}、\texttt{type(x)}、\texttt{x.shape}、\texttt{x.min()}、\texttt{x.max()}。不要在大循环里无条件断点，先加触发条件。
+
+\begin{pycode}
+def check_loss(loss: float, step: int) -> None:  # 检查训练损失
+    if not 0.0 <= loss < 100.0:  # 只在异常范围触发
+        print(f"unexpected loss at step={step}: {loss}")  # 先输出现场摘要
+        breakpoint()  # 进入交互调试器
+\end{pycode}
+
+\section{错误分类}
+\begin{longtable}{p{0.22\textwidth}p{0.31\textwidth}p{0.35\textwidth}}
+\toprule
+症状 & 常见原因 & 第一检查点\\
+\midrule
+导入失败 & cwd、安装、循环导入 & \texttt{python -c "import pkg; print(pkg.\_\_file\_\_)"}\\
+shape 错误 & batch、广播、转置 & 每个接口入口打印 shape\\
+loss 不降 & label、mask、学习率 & 单 batch 过拟合\\
+显存持续涨 & 保存计算图、列表积累 & 是否 append 了未 detach tensor\\
+评测异常高 & 数据泄漏、污染 & 样本 ID 与切分来源\\
+结果不稳定 & seed、数据顺序、算子 & 多 seed 与配置 hash\\
+\bottomrule
+\end{longtable}
+
+\chapter{测试策略：单元、集成与性质测试}
+
+\section{测试金字塔}
+纯函数单元测试最多；模块集成测试次之；完整训练 smoke test 少量。完整训练慢且定位差，不能替代小测试。
+
+\section{pytest 参数化}
+\begin{pycode}
+import pytest  # 导入 pytest
+
+from llm_research.metrics import safe_divide  # 导入待测函数
+
+
+@pytest.mark.parametrize(  # 用多组输入运行同一测试
+    ("numerator", "denominator", "expected"),  # 声明参数名称
+    [(4.0, 2.0, 2.0), (0.0, 3.0, 0.0), (-6.0, 2.0, -3.0)],  # 声明测试样例
+)  # 完成参数化配置
+def test_safe_divide(numerator: float, denominator: float, expected: float) -> None:  # 测试函数
+    assert safe_divide(numerator, denominator) == expected  # 检查精确结果
+\end{pycode}
+
+\section{性质测试思想}
+不是只测几个答案，而是测必须成立的性质：softmax 每行非负且和为 1；排序后元素多重集合不变；模型保存再加载输出一致；数据切分无 ID 交集。
+
+\begin{pycode}
+import torch  # 导入 PyTorch
+
+
+def test_softmax_properties() -> None:  # 检查概率分布性质
+    generator = torch.Generator().manual_seed(0)  # 固定随机输入
+    logits = torch.randn(32, 17, generator=generator)  # 生成多组 logits
+    probabilities = logits.softmax(dim=-1)  # 计算 softmax
+    assert torch.all(probabilities >= 0)  # 所有概率非负
+    row_sums = probabilities.sum(dim=-1)  # 计算每行概率和
+    assert torch.allclose(row_sums, torch.ones_like(row_sums))  # 每行和应为 1
+\end{pycode}
+
+\section{fixture 管理临时资源}
+\begin{pycode}
+from pathlib import Path  # 使用路径类型
+
+
+def test_save_and_load(tmp_path: Path) -> None:  # pytest 自动提供独立临时目录
+    path = tmp_path / "result.json"  # 构造不会污染项目的文件
+    save_result(path, {"accuracy": 0.8})  # 调用保存函数
+    loaded = load_result(path)  # 重新加载结果
+    assert loaded == {"accuracy": 0.8}  # 检查往返一致性
+\end{pycode}
+
+\chapter{日志、结果与实验血缘}
+
+\section{logging 而不是散落 print}
+\begin{pycode}
+import logging  # 导入日志模块
+
+
+LOGGER = logging.getLogger(__name__)  # 用模块名创建 logger
+
+
+def configure_logging(verbose: bool) -> None:  # 在入口统一配置日志
+    level = logging.DEBUG if verbose else logging.INFO  # 根据开关选择级别
+    logging.basicConfig(  # 配置根日志器
+        level=level,  # 设置最低输出级别
+        format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",  # 统一日志格式
+    )  # 完成日志配置
+
+
+def train_epoch(epoch: int) -> None:  # 示例训练轮函数
+    LOGGER.info("starting epoch=%d", epoch)  # 使用参数化日志避免提前格式化
+\end{pycode}
+
+\section{每次 run 至少保存什么}
+\begin{itemize}
+  \item 完整解析后配置与命令；
+  \item 代码版本标识、环境版本、数据版本或 hash；
+  \item 随机种子、模型来源和 tokenizer；
+  \item 训练曲线、最终指标、错误日志与 wall-clock；
+  \item checkpoint 与评测输出的对应关系。
+\end{itemize}
+
+\section{原子写入避免半文件}
+\begin{pycode}
+import json  # 序列化 JSON
+from pathlib import Path  # 使用路径
+from typing import Any  # 表达任意 JSON-like 值
+
+
+def atomic_write_json(path: Path, data: dict[str, Any]) -> None:  # 尽量避免中途失败留下半文件
+    path.parent.mkdir(parents=True, exist_ok=True)  # 创建父目录
+    temporary = path.with_suffix(path.suffix + ".tmp")  # 构造同目录临时文件
+    temporary.write_text(json.dumps(data, indent=2, default=str), encoding="utf-8")  # 先完整写临时文件
+    temporary.replace(path)  # 用完整临时文件替换目标
+\end{pycode}
+
+\chapter{性能优化：先测，再改}
+
+\section{计时必须重复}
+\begin{pycode}
+from statistics import median  # 中位数降低偶发噪声影响
+from time import perf_counter  # 高精度计时器
+from collections.abc import Callable  # 标注无参数任务
+
+
+def benchmark(task: Callable[[], object], repeats: int = 20) -> float:  # 返回中位耗时
+    timings: list[float] = []  # 保存每次耗时
+    for _ in range(repeats):  # 重复执行
+        start = perf_counter()  # 记录开始时间
+        task()  # 执行被测任务
+        timings.append(perf_counter() - start)  # 保存单次耗时
+    return median(timings)  # 返回更稳健的中位数
+\end{pycode}
+
+\section{常见优化顺序}
+\begin{enumerate}
+  \item 删除不必要工作和重复 IO；
+  \item 改算法复杂度与数据结构；
+  \item 批处理和向量化；
+  \item 减少 Python 循环与对象创建；
+  \item 最后才考虑并行、编译和自定义 kernel。
+\end{enumerate}
+
+\section{缓存要明确 key}
+\begin{pycode}
+from functools import lru_cache  # 导入内存缓存装饰器
+
+
+@lru_cache(maxsize=1024)  # 最多缓存 1024 个不同输入
+def tokenize_once(text: str, tokenizer_version: str) -> tuple[int, ...]:  # 版本进入缓存 key
+    tokens = expensive_tokenize(text, tokenizer_version)  # 调用昂贵 tokenizer
+    return tuple(tokens)  # 返回不可变结果，避免调用者修改缓存
+\end{pycode}
+
+\researchtip{缓存 key 必须包含所有影响输出的配置、模型版本和预处理版本。错误缓存比没有缓存更危险。}
+
+\chapter{重构：保持行为不变地改善结构}
+
+\section{安全重构循环}
+先写 characterization test 固定现有行为；小步移动代码；每步运行测试；最后再改行为。不要同时重命名、换算法、改格式和升级依赖。
+
+\section{提取函数示例}
+重构前的大循环把数据过滤、前向与指标混在一起；应先提取具有明确输入输出的函数：
+
+\begin{pycode}
+import torch  # 导入 PyTorch
+
+
+def valid_rows(labels: torch.Tensor, ignore_index: int) -> torch.Tensor:  # 返回有效样本 mask
+    return labels != ignore_index  # 每个位置是否应参与指标
+
+
+def masked_accuracy(logits: torch.Tensor, labels: torch.Tensor, ignore_index: int) -> torch.Tensor:  # 计算带 mask 准确率
+    mask = valid_rows(labels, ignore_index)  # 构造有效位置
+    if not mask.any():  # 当前 batch 没有有效标签
+        raise ValueError("batch has no valid labels")  # 拒绝产生 NaN
+    predictions = logits.argmax(dim=-1)  # 计算预测类别
+    return (predictions[mask] == labels[mask]).float().mean()  # 只统计有效位置
+\end{pycode}
+
+\habit{重构的目标是让错误更难发生、修改范围更小，而不是追求设计模式数量。}
+
+\chapter{阅读大型 Python 仓库的正确顺序}
+
+\section{从入口到产物，而不是从文件名猜}
+\begin{enumerate}
+  \item 确认活跃仓库和运行命令；
+  \item 找 \texttt{pyproject.toml} 中 CLI 入口或 \texttt{if \_\_name\_\_}；
+  \item 找配置加载与覆盖顺序；
+  \item 沿函数调用追到数据、模型和训练循环；
+  \item 找最终保存产物及其 schema；
+  \item 用一个最小 run 验证你画出的调用链。
+\end{enumerate}
+
+\section{搜索技巧}
+\begin{treecode}
+rg "def train" src/            # 找函数定义
+rg "build_model\(" -g "*.py"  # 找调用点
+rg "output_dir" configs src/   # 找配置如何流入保存逻辑
+rg --files | rg "test|config"  # 先列文件再筛选
+python -m package.module --help # 验证真实入口
+\end{treecode}
+
+\section{画调用链}
+\begin{treecode}
+CLI main
+  -> load_config
+  -> build_dataset
+       -> tokenizer
+       -> collate_fn
+  -> build_model
+  -> Trainer.fit
+       -> train_step
+       -> evaluate
+       -> checkpoint.save
+  -> result.json
+\end{treecode}
+
+\debugtip{如果修改后出现回归，先区分当前实际路径。配置可能选择了另一模型、缓存文件或恢复分支；不要因为时间上紧邻就把最后一次修改当成原因。}
+
+\chapter{敲代码效率：让编辑器替你做机械工作}
+
+\section{每天都应使用的动作}
+\begin{itemize}
+  \item 跳转定义、查找引用、返回上一个位置；
+  \item 符号级重命名，而不是全文替换；
+  \item 提取函数、自动导入、格式化当前文件；
+  \item 多光标编辑重复字段；
+  \item 在测试与实现之间快速切换；
+  \item 终端历史搜索与命令补全。
+\end{itemize}
+
+\section{小步开发循环}
+\begin{treecode}
+写一个失败测试
+  -> 实现最小改动
+  -> 运行相关测试
+  -> 运行静态检查
+  -> 查看 diff
+  -> 再扩展下一小步
+\end{treecode}
+
+\section{注释写为什么，不复述代码}
+坏注释：\texttt{i += 1  \# i 加一}。好注释：\texttt{i += 1  \# 跳过已匹配的左边界}。变量名已经告诉“做什么”，注释应解释约束、单位、shape、原因和反直觉边界。
+
+\section{复制代码前先问三件事}
+它的输入契约是否相同？依赖和版本是否相同？失败模式是否相同？如果不能回答，先写最小测试而不是直接粘贴。
+
+\part{LLM 科研代码实战：把数学、实验与工程接起来}
+
+\chapter{注意力机制：从公式到可测试模块}
+
+\section{先写清楚张量契约}
+设输入 $x\in\mathbb{R}^{B\times T\times D}$，头数为 $H$，每头维数为 $d=D/H$。多头自注意力只做四件事：线性投影、分头、缩放点积、合头。真正容易错的不是公式，而是轴、mask 语义与广播。
+
+\begin{pycode}
+from __future__ import annotations  # 允许类型注解引用尚未定义的名称
+
+import math  # 提供平方根
+
+import torch  # 提供张量运算
+from torch import nn  # 提供神经网络模块
+
+
+class CausalSelfAttention(nn.Module):  # 定义因果多头自注意力模块
+    def __init__(self, d_model: int, n_heads: int, dropout: float = 0.0) -> None:  # 保存结构超参数
+        super().__init__()  # 初始化父类状态
+        if d_model % n_heads != 0:  # 检查每个头能否分到整数维
+            raise ValueError("d_model must be divisible by n_heads")  # 尽早报告配置错误
+        self.n_heads = n_heads  # 保存头数 H
+        self.head_dim = d_model // n_heads  # 计算每头维数 d
+        self.qkv = nn.Linear(d_model, 3 * d_model)  # 一次生成 Q、K、V
+        self.out = nn.Linear(d_model, d_model)  # 合头后再做输出投影
+        self.dropout = nn.Dropout(dropout)  # 对注意力权重做随机失活
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:  # 输入形状为 [B, T, D]
+        if x.ndim != 3:  # 拒绝缺少 batch 或 token 轴的输入
+            raise ValueError(f"expected [B, T, D], got {tuple(x.shape)}")  # 报告真实形状
+        batch, length, width = x.shape  # 给三个轴起有语义的名字
+        qkv = self.qkv(x)  # 得到 [B, T, 3D]
+        q, k, v = qkv.chunk(3, dim=-1)  # 沿特征轴切成三个 [B, T, D]
+        q = q.view(batch, length, self.n_heads, self.head_dim)  # 变为 [B, T, H, d]
+        k = k.view(batch, length, self.n_heads, self.head_dim)  # 变为 [B, T, H, d]
+        v = v.view(batch, length, self.n_heads, self.head_dim)  # 变为 [B, T, H, d]
+        q = q.transpose(1, 2)  # 调成 [B, H, T, d] 便于矩阵乘法
+        k = k.transpose(1, 2)  # 调成 [B, H, T, d]
+        v = v.transpose(1, 2)  # 调成 [B, H, T, d]
+        scores = q @ k.transpose(-2, -1)  # 计算 [B, H, T, T] 点积分数
+        scores = scores / math.sqrt(self.head_dim)  # 缩放以控制 softmax 饱和
+        causal = torch.ones(length, length, device=x.device, dtype=torch.bool)  # 建立 [T, T] 真值矩阵
+        causal = torch.tril(causal)  # 只保留当前位置及其过去
+        scores = scores.masked_fill(~causal, float("-inf"))  # 把未来位置概率压到零
+        weights = torch.softmax(scores, dim=-1)  # 在 key 轴上归一化
+        weights = self.dropout(weights)  # 训练时正则化注意力权重
+        context = weights @ v  # 聚合 value，得到 [B, H, T, d]
+        context = context.transpose(1, 2).contiguous()  # 恢复 [B, T, H, d] 并整理内存
+        context = context.view(batch, length, width)  # 合并头得到 [B, T, D]
+        return self.out(context)  # 返回输出投影后的表示
+\end{pycode}
+
+\essence{注意力公式的本质是一个数据依赖的加权平均。$QK^{\mathsf T}$ 产生相似度，softmax 把相似度变成权重，乘 $V$ 完成聚合；多头只是并行学习多组相似度。}
+
+\section{用性质测试而不是只看能否运行}
+
+\begin{pycode}
+import torch  # 提供测试输入
+
+from llm_research.attention import CausalSelfAttention  # 导入待测模块
+
+
+def test_attention_shape_and_grad() -> None:  # 同时验证形状与梯度链
+    layer = CausalSelfAttention(d_model=16, n_heads=4)  # 构造一个很小的模块
+    x = torch.randn(2, 5, 16, requires_grad=True)  # 构造 [B=2, T=5, D=16] 输入
+    y = layer(x)  # 执行前向传播
+    assert y.shape == x.shape  # 自注意力应保持外部形状
+    y.sum().backward()  # 让所有输出参与一个简单标量损失
+    assert x.grad is not None  # 验证梯度能回到输入
+    assert torch.isfinite(x.grad).all()  # 验证梯度没有 NaN 或无穷大
+
+
+def test_causality() -> None:  # 验证未来 token 不影响过去输出
+    torch.manual_seed(0)  # 固定随机权重与输入
+    layer = CausalSelfAttention(d_model=8, n_heads=2)  # 构造小模块
+    layer.eval()  # 关闭 dropout 以得到确定性结果
+    x1 = torch.randn(1, 4, 8)  # 构造原始序列
+    x2 = x1.clone()  # 复制序列以便只改未来位置
+    x2[:, 3, :] = 1000.0  # 极大改变最后一个 token
+    y1 = layer(x1)  # 计算原始输出
+    y2 = layer(x2)  # 计算修改后的输出
+    torch.testing.assert_close(y1[:, :3], y2[:, :3])  # 前三个位置必须完全不受影响
+\end{pycode}
+
+\researchtip{对 LLM 模块优先测试 shape、dtype、device、有限性、因果性、padding 不变性和梯度。一个精心选择的性质测试，通常比十个固定数值样例更能抓住数学实现错误。}
+
+\chapter{参数高效微调：以 LoRA 为例}
+
+\section{公式与实现的最短对应}
+LoRA 冻结原权重 $W\in\mathbb{R}^{d_{\mathrm{out}}\times d_{\mathrm{in}}}$，只训练低秩增量
+\[
+  \Delta W = \frac{\alpha}{r}BA,
+  \qquad
+  A\in\mathbb{R}^{r\times d_{\mathrm{in}}},\quad
+  B\in\mathbb{R}^{d_{\mathrm{out}}\times r}.
+\]
+前向传播不必显式构造 $BA$，而是先算 $xA^{\mathsf T}$ 再算结果乘 $B^{\mathsf T}$。
+
+\begin{pycode}
+import torch  # 提供张量运算
+from torch import nn  # 提供参数与线性层
+
+
+class LoRALinear(nn.Module):  # 给冻结线性层增加低秩可训练分支
+    def __init__(self, base: nn.Linear, rank: int, alpha: float) -> None:  # 接收原层与 LoRA 超参数
+        super().__init__()  # 初始化父类
+        if rank <= 0:  # 检查秩必须为正
+            raise ValueError("rank must be positive")  # 拒绝无意义配置
+        self.base = base  # 保存原始线性层
+        self.base.requires_grad_(False)  # 冻结原层全部参数
+        self.rank = rank  # 保存低秩维数
+        self.scale = alpha / rank  # 保存论文中的缩放系数
+        self.a = nn.Parameter(torch.empty(rank, base.in_features))  # 定义 A，形状 [r, in]
+        self.b = nn.Parameter(torch.zeros(base.out_features, rank))  # 定义 B，形状 [out, r]
+        nn.init.kaiming_uniform_(self.a, a=5**0.5)  # 初始化 A 以打破对称性
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:  # 接收 [..., in] 输入
+        base_output = self.base(x)  # 计算冻结分支 xW^T
+        low_rank = x @ self.a.transpose(0, 1)  # 先投影到 [..., r]
+        low_rank = low_rank @ self.b.transpose(0, 1)  # 再投影到 [..., out]
+        return base_output + self.scale * low_rank  # 合并原输出与低秩增量
+\end{pycode}
+
+由于 $B$ 初始化为零，初始时模块与原线性层完全等价；但 $A$ 不能也初始化为零，否则第一步两个分支都收不到有效梯度。
+
+\begin{pycode}
+def trainable_parameter_count(module: nn.Module) -> int:  # 统计真正会被优化的标量数
+    return sum(parameter.numel() for parameter in module.parameters() if parameter.requires_grad)  # 只累加可训练参数
+
+
+def test_lora_starts_as_base_layer() -> None:  # 验证零初始化增量不改变原模型
+    base = nn.Linear(7, 5)  # 构造原线性层
+    lora = LoRALinear(base=base, rank=2, alpha=4.0)  # 包装成 LoRA 层
+    x = torch.randn(3, 7)  # 构造三条输入
+    torch.testing.assert_close(lora(x), base(x))  # 初始输出必须相同
+    assert trainable_parameter_count(lora) == 2 * 7 + 5 * 2  # 检查低秩参数量
+\end{pycode}
+
+\chapter{实验系统：配置、检查点与可追溯结果}
+
+\section{检查点不是一个权重文件}
+可恢复训练至少需要模型状态、优化器状态、调度器状态、步数、随机数状态与配置。若只保存模型权重，你得到的是可推理模型，不是可恢复实验。
+
+\begin{pycode}
+from pathlib import Path  # 提供跨平台路径
+from typing import Any  # 表示异构状态字典
+
+import torch  # 提供保存和随机数状态
+from torch import nn  # 提供模型类型
+from torch.optim import Optimizer  # 提供优化器类型
+
+
+def save_checkpoint(path: Path, model: nn.Module, optimizer: Optimizer, step: int, config: dict[str, Any]) -> None:  # 保存可恢复状态
+    path.parent.mkdir(parents=True, exist_ok=True)  # 确保目标目录存在
+    state = {  # 构造显式且可检查的状态字典
+        "model": model.state_dict(),  # 保存模型参数与缓冲区
+        "optimizer": optimizer.state_dict(),  # 保存动量等优化器状态
+        "step": step,  # 保存已经完成的更新步数
+        "config": config,  # 保存产生该模型的配置
+        "cpu_rng": torch.get_rng_state(),  # 保存 CPU 随机数生成器状态
+    }  # 结束状态字典
+    if torch.cuda.is_available():  # 仅在 CUDA 环境读取 CUDA 状态
+        state["cuda_rng"] = torch.cuda.get_rng_state_all()  # 保存所有 GPU 随机状态
+    temporary = path.with_suffix(path.suffix + ".tmp")  # 使用临时文件避免半写入产物
+    torch.save(state, temporary)  # 先完整写入临时路径
+    temporary.replace(path)  # 原子地替换正式检查点
+
+
+def load_checkpoint(path: Path, model: nn.Module, optimizer: Optimizer) -> tuple[int, dict[str, Any]]:  # 恢复训练状态
+    state = torch.load(path, map_location="cpu", weights_only=False)  # 先加载到 CPU 降低设备耦合
+    model.load_state_dict(state["model"])  # 恢复模型参数
+    optimizer.load_state_dict(state["optimizer"])  # 恢复优化器内部状态
+    torch.set_rng_state(state["cpu_rng"])  # 恢复 CPU 随机序列
+    if torch.cuda.is_available() and "cuda_rng" in state:  # 检查当前与保存环境都支持 CUDA
+        torch.cuda.set_rng_state_all(state["cuda_rng"])  # 恢复所有 GPU 随机序列
+    return int(state["step"]), dict(state["config"])  # 返回进度与配置供调用者核对
+\end{pycode}
+
+\warning{不要加载来源不可信的 pickle 或传统 PyTorch 检查点。研究代码中的文件也是输入边界；来源、哈希和格式版本应被记录。}
+
+\section{流式处理 JSONL，避免一次读入全部样本}
+
+\begin{pycode}
+import json  # 解析每行 JSON
+from collections.abc import Iterator  # 描述流式迭代器
+from pathlib import Path  # 处理文件路径
+from typing import Any  # 表示字段值可异构
+
+
+def read_jsonl(path: Path) -> Iterator[dict[str, Any]]:  # 逐行产出样本而不占满内存
+    with path.open("r", encoding="utf-8") as handle:  # 显式指定文本编码并自动关闭文件
+        for line_number, line in enumerate(handle, start=1):  # 同时维护人类可读行号
+            stripped = line.strip()  # 去掉换行与首尾空白
+            if not stripped:  # 允许文件中存在空行
+                continue  # 跳过无数据行
+            try:  # 给格式错误添加路径和行号上下文
+                item = json.loads(stripped)  # 解析当前一行
+            except json.JSONDecodeError as error:  # 捕获 JSON 语法错误
+                raise ValueError(f"invalid JSON at {path}:{line_number}") from error  # 保留原异常链
+            if not isinstance(item, dict):  # 强制每条记录为对象
+                raise TypeError(f"expected object at {path}:{line_number}")  # 报告契约违反
+            yield item  # 惰性返回当前样本
+\end{pycode}
+
+\section{一次可靠运行应留下什么}
+
+\begin{treecode}
+outputs/2026-07-16_153000_lora_rank8/
+|-- config.resolved.json      # 完成默认值与覆盖后的最终配置
+|-- environment.txt           # Python、CUDA 与关键依赖版本
+|-- command.txt               # 可重新执行的命令
+|-- metrics.jsonl             # 每个评估点的结构化指标
+|-- checkpoint_step_1000.pt   # 带步数的可恢复检查点
+|-- samples.jsonl             # 固定样本上的模型输出
+`-- summary.json              # 最终结论与最佳检查点路径
+\end{treecode}
+
+\researchtip{实验目录应是一个自解释的证据包。三个月后，不看聊天记录、不依赖 shell 历史，也能回答“用了什么配置、哪段代码、什么数据、怎样复现”。}
+
+\chapter{从研究脚本扩展为可维护系统}
+
+\section{推荐依赖方向}
+
+\begin{treecode}
+config  data  metrics  protocols
+   \      |      |       /
+       models and evaluators
+              |
+           trainer
+              |
+             CLI
+\end{treecode}
+
+底层模块不导入 CLI，数据模块不导入训练器，模型模块不读取全局配置。这样可以避免循环导入，也让测试只构造最小依赖。
+
+\section{用协议隔离快速变化的外部模型}
+
+\begin{pycode}
+from collections.abc import Sequence  # 描述批量字符串输入
+from typing import Protocol  # 提供结构化接口
+
+
+class TextGenerator(Protocol):  # 定义评估器真正依赖的最小接口
+    def generate(self, prompts: Sequence[str]) -> list[str]:  # 输入多条提示并返回等长答案
+        ...  # 协议只声明行为而不实现
+
+
+def exact_match(generator: TextGenerator, prompts: Sequence[str], answers: Sequence[str]) -> float:  # 评估任意生成后端
+    if len(prompts) != len(answers):  # 检查标签和输入一一对应
+        raise ValueError("prompts and answers must have equal length")  # 拒绝静默截断
+    predictions = generator.generate(prompts)  # 只通过协议调用后端
+    if len(predictions) != len(answers):  # 检查后端没有漏样本
+        raise ValueError("generator returned wrong number of predictions")  # 报告接口违反
+    correct = sum(pred.strip() == gold.strip() for pred, gold in zip(predictions, answers, strict=True))  # 统计标准化后相等数
+    return correct / len(answers) if answers else 0.0  # 明确定义空集合指标
+\end{pycode}
+
+\section{回调只接收事件，不控制主循环}
+
+\begin{pycode}
+from dataclasses import dataclass  # 提供不可变事件对象
+from typing import Protocol  # 提供回调接口
+
+
+@dataclass(frozen=True)  # 生成不可变训练事件
+class StepEvent:  # 描述一次训练更新后的事实
+    step: int  # 当前全局步数
+    loss: float  # 已转成 Python 数值的损失
+
+
+class Callback(Protocol):  # 定义训练器可通知的对象
+    def on_step_end(self, event: StepEvent) -> None:  # 接收事件但不拥有训练循环
+        ...  # 具体行为由日志或检查点回调实现
+
+
+def notify(callbacks: list[Callback], event: StepEvent) -> None:  # 广播一个不可变事件
+    for callback in callbacks:  # 按注册顺序遍历回调
+        callback.on_step_end(event)  # 调用统一事件方法
+\end{pycode}
+
+\habit{扩展点应传递稳定的数据，不应把整个训练器对象暴露给插件。后者短期方便，长期会让任何回调都能修改任何状态。}
+
+\chapter{代码审查：提交结果之前的最后一道防线}
+
+\section{研究代码审查清单}
+
+\begin{longtable}{p{0.18\textwidth}p{0.74\textwidth}}
+\toprule
+类别 & 必问问题 \\
+\midrule
+正确性 & 边界样本是什么？shape、dtype、device 和 mask 语义是否显式？ \\
+数据 & 是否有训练/验证泄漏？样本 ID、去重和切分是否可追溯？ \\
+随机性 & 随机种子是否只在入口设置？重复运行的容差是什么？ \\
+数值 & 是否可能出现溢出、下溢、除零、空集合与 NaN？ \\
+性能 & 是否先测量？瓶颈在 Python、数据加载、显存还是矩阵运算？ \\
+接口 & 函数是否只承担一个责任？是否隐藏了全局状态和 I/O？ \\
+实验 & 配置、代码版本、环境、指标和产物是否共同保存？ \\
+测试 & 失败路径、性质、回归和一个最小端到端流程是否覆盖？ \\
+\bottomrule
+\end{longtable}
+
+\section{一个有效的审查意见长什么样}
+弱意见是“这里不够优雅”。强意见是：“当标签全为 ignore index 时，第 84 行对空张量求均值会得到 NaN；请在求均值前拒绝空 mask，并增加对应测试。”审查应包含触发条件、后果、位置和最小修复方向。
+
+\part{附录：速查、训练路线与毕业项目}
+
+\appendix
+
+\chapter{Python 语法与容器速查}
+
+\section{最常用表达式}
+
+\begin{longtable}{p{0.29\textwidth}p{0.28\textwidth}p{0.35\textwidth}}
+\toprule
+目标 & 写法 & 备注 \\
+\midrule
+带下标遍历 & \texttt{for i, x in enumerate(xs)} & 不手写并更新计数器 \\
+并行遍历 & \texttt{zip(xs, ys, strict=True)} & 长度不等时立即失败 \\
+键和值 & \texttt{for key, value in mapping.items()} & 不再二次索引 \\
+安全取值 & \texttt{mapping.get(key, default)} & 区分缺失与值为 \texttt{None} \\
+频数统计 & \texttt{Counter(xs)} & 来自 \texttt{collections}，比手写字典更直接 \\
+分组追加 & \texttt{defaultdict(list)} & 读取不存在键会创建值 \\
+排序键 & \texttt{sorted(xs, key=lambda x: x.score)} & key 只计算一次 \\
+反向排序 & \texttt{sorted(xs, reverse=True)} & 返回新列表 \\
+生成器求和 & \texttt{sum(f(x) for x in xs)} & 不建立中间列表 \\
+同时要索引和值 & \texttt{next((i for i, x in enumerate(xs) if p(x)), None)} & 显式给无解默认值 \\
+路径拼接 & \texttt{Path(root) / "file.json"} & 不手写斜杠 \\
+资源关闭 & \texttt{with path.open(...) as f} & 异常时也会关闭 \\
+保留异常原因 & \texttt{raise ValueError(...) from error} & traceback 同时显示上下文与根因 \\
+\bottomrule
+\end{longtable}
+
+\section{容器选择}
+
+\begin{longtable}{p{0.17\textwidth}p{0.34\textwidth}p{0.39\textwidth}}
+\toprule
+容器 & 适合 & 关键复杂度 \\
+\midrule
+\texttt{list} & 有序序列、按下标访问、尾部追加 & 下标 $O(1)$；中间插删 $O(n)$ \\
+\texttt{tuple} & 不应被修改的短记录、字典键 & 下标 $O(1)$ \\
+\texttt{dict} & 键到值的映射、缓存、计数 & 平均查找与更新 $O(1)$ \\
+\texttt{set} & 去重、成员测试、集合运算 & 平均成员测试 $O(1)$ \\
+\texttt{deque} & 双端队列、BFS & 两端插删 $O(1)$ \\
+\texttt{heapq} & 动态最小值、Top-k & 插入和弹出 $O(\log n)$ \\
+\texttt{Counter} & 频数与多重集合 & 建表 $O(n)$ \\
+\bottomrule
+\end{longtable}
+
+\section{函数设计七问}
+
+\begin{enumerate}
+  \item 输入与输出能否用一句话说明？
+  \item 单位、shape、dtype、device 和允许范围是否明确？
+  \item 空输入、重复值、负数、极值和缺失值怎样处理？
+  \item 函数是否偷偷读写全局变量、文件或随机状态？
+  \item 异常是否在最接近错误来源的位置发生？
+  \item 能否用一个小样例和一个性质测试验证？
+  \item 名字是否描述领域含义，而不只是实现动作？
+\end{enumerate}
+
+\chapter{算法模式与复杂度速查}
+
+\begin{longtable}{p{0.19\textwidth}p{0.28\textwidth}p{0.25\textwidth}p{0.17\textwidth}}
+\toprule
+模式 & 识别信号 & 核心不变量 & 常见复杂度 \\
+\midrule
+哈希表 & 补数、频数、去重、首次出现 & 已扫描部分已被准确摘要 & $O(n)$ 时间 \\
+双指针 & 有序数组、两端收缩、原地分区 & 被排除区域不可能含答案 & $O(n)$ 时间 \\
+滑动窗口 & 连续子数组、最长/最短区间 & 窗口满足或刚刚违反条件 & $O(n)$ 时间 \\
+单调栈 & 下一个更大/更小元素 & 栈内索引对应值保持单调 & $O(n)$ 摊还 \\
+BFS & 最少步数、分层、无权图 & 队列按距离非递减弹出 & $O(V+E)$ \\
+DFS & 连通分量、树递归、枚举路径 & 当前调用处理完整子问题 & $O(V+E)$ \\
+堆 & 动态极值、Top-k、合并有序流 & 堆顶始终是当前极值 & $O(n\log k)$ \\
+回溯 & 排列、组合、约束枚举 & path 是当前合法前缀 & 依输出规模 \\
+动态规划 & 重叠子问题、最优子结构 & 状态精确表示一个子问题答案 & 状态数乘转移数 \\
+并查集 & 动态连通、合并集合 & 根节点代表整个等价类 & 近似 $O(1)$ 摊还 \\
+\bottomrule
+\end{longtable}
+
+\section{做算法题的固定模板}
+
+\begin{enumerate}
+  \item 用自己的话重述输入、输出与边界；
+  \item 先写暴力解，确认问题被真正理解；
+  \item 找出重复计算或不必要搜索；
+  \item 写一句不变量，再选择数据结构；
+  \item 手算空集、单元素、重复值、全负数和极端规模；
+  \item 证明终止性、正确性与复杂度；
+  \item 用随机小规模样例做差分测试；
+  \item 隔天不看答案重新实现。
+\end{enumerate}
+
+\chapter{错误信息速查}
+
+\begin{longtable}{p{0.21\textwidth}p{0.32\textwidth}p{0.37\textwidth}}
+\toprule
+现象 & 常见根因 & 第一检查动作 \\
+\midrule
+\texttt{NameError} & 拼写、作用域、条件分支未赋值 & 找 traceback 最内层并查看变量定义 \\
+\texttt{TypeError} & 参数类型或数量不符合接口 & 打印类型并读函数签名，不盲目转换 \\
+\texttt{KeyError} & schema 不一致或键拼错 & 打印可用键并追踪数据生成处 \\
+\texttt{IndexError} & 空容器、边界或轴理解错误 & 打印长度、索引与循环不变量 \\
+\texttt{ValueError} & 值域、形状或解析失败 & 阅读异常正文和原始输入 \\
+循环导入 & 模块依赖方向错误 & 把共享类型移到更底层模块 \\
+shape mismatch & 轴顺序、广播或 batch 约定错误 & 在模块边界断言每个轴的语义 \\
+device mismatch & CPU 与 GPU 张量混用 & 打印参与运算张量的 device \\
+loss 为 NaN & 学习率、空 mask、除零、溢出或坏数据 & 检查第一处非有限张量而非最终 loss \\
+显存溢出 & batch、序列长度、激活或泄漏过大 & 先减小规模并检查是否保存计算图 \\
+结果不复现 & 随机源、非确定算子、数据顺序或环境不同 & 比较最终配置、版本、样本 ID 和种子 \\
+测试偶发失败 & 共享状态、时间、随机数或顺序依赖 & 单独重复该测试并去除全局状态 \\
+\bottomrule
+\end{longtable}
+
+\section{定位 NaN 的二分法}
+
+\begin{pycode}
+import torch  # 提供有限性检查
+
+
+def assert_finite(name: str, tensor: torch.Tensor) -> None:  # 在计算图关键边界设置哨兵
+    if not torch.isfinite(tensor).all():  # 检查 NaN 与正负无穷
+        finite = tensor[torch.isfinite(tensor)]  # 取出仍然有限的元素
+        minimum = finite.min().item() if finite.numel() else None  # 安全计算有限最小值
+        maximum = finite.max().item() if finite.numel() else None  # 安全计算有限最大值
+        raise FloatingPointError(f"{name} is non-finite; finite range=({minimum}, {maximum})")  # 报告最早异常位置
+\end{pycode}
+
+先在数据、模型输出、损失三处放哨兵；确定异常区间后，再在该区间中点增加哨兵。像二分搜索一样缩小范围，直到找到第一个产生非有限值的运算。
+
+\chapter{十二周 Hot100 风格训练表}
+
+每天建议 60--90 分钟：20 分钟独立推导，25 分钟实现，15 分钟测试与证明，次日 10 分钟盲写。题目名称只用于定位经典类型，训练重点是不变量与复盘。
+
+\begin{longtable}{p{0.09\textwidth}p{0.24\textwidth}p{0.32\textwidth}p{0.24\textwidth}}
+\toprule
+周 & 主题 & 代表任务 & 达标标准 \\
+\midrule
+1 & 数组与哈希 & 两数之和、字母异位词分组、最长连续序列 & 能解释为何哈希把二重循环降为一次扫描 \\
+2 & 双指针 & 盛水容器、三数之和、移动零 & 能写出每次移动排除了哪些候选 \\
+3 & 滑动窗口 & 无重复最长子串、最小覆盖窗口 & 能区分定长、可行最长与不可行最短窗口 \\
+4 & 栈 & 有效括号、每日温度、柱状图面积 & 能证明每个元素至多进出栈一次 \\
+5 & 链表 & 反转、环检测、合并有序链表 & 不丢失 next 指针，能画指针变化图 \\
+6 & 树 & 遍历、最大深度、最近公共祖先 & 能选择递归返回值而非依赖全局变量 \\
+7 & 图 & 岛屿、课程顺序、最短路径 & 能明确节点、边、访问状态与队列含义 \\
+8 & 堆与贪心 & Top-k、高频元素、区间调度 & 能说明局部选择为何不破坏全局最优 \\
+9 & 回溯 & 子集、排列、组合总和 & 能说明选择、递归、撤销三步 \\
+10 & 一维动态规划 & 爬楼梯、打家劫舍、最长递增子序列 & 先定义状态再写转移 \\
+11 & 二维动态规划 & 编辑距离、最长公共子序列、网格路径 & 能解释边界行列和遍历顺序 \\
+12 & 综合复盘 & 随机混合题、差分测试、限时实现 & 45 分钟内完成、测试并口述证明 \\
+\bottomrule
+\end{longtable}
+
+\chapter{二十四周科研代码进阶路线}
+
+\section{阶段一：第 1--4 周，写对单文件程序}
+完成本讲义前三部分；每天重写一个短函数；建立格式化、类型检查与测试习惯。阶段产物是一个带 CLI、配置、日志和三类测试的单文件训练脚本。
+
+\section{阶段二：第 5--8 周，掌握数值与张量}
+逐行重写 NumPy、softmax、注意力和训练步；为 shape、梯度和因果性写测试。阶段产物是从零实现并验证一个小型 Transformer block。
+
+\section{阶段三：第 9--12 周，完成算法模式训练}
+按附录 D 训练，不追求题量；每道题保留暴力解、优化解、复杂度证明和随机差分测试。阶段产物是按模式组织的算法测试库。
+
+\section{阶段四：第 13--16 周，拆成多文件包}
+把单文件项目拆为配置、数据、模型、指标、训练器、CLI 和测试；保持依赖单向。阶段产物必须能以模块方式安装，并从任意工作目录运行。
+
+\section{阶段五：第 17--20 周，复现一篇 LLM 论文}
+只选一个最小公开实验；先复现表格中的一行，再扩展。保存解析后配置、环境、样本 ID、原始指标和检查点。阶段产物是可由同门按照 README 独立运行的复现实验。
+
+\section{阶段六：第 21--24 周，做一次真实研究扩展}
+增加一个方法、一个强基线和一个消融；先定义主张与反证实验，再写代码。阶段产物是包含训练、评估、作图、表格生成和失败案例分析的完整研究仓库。
+
+\chapter{毕业项目：一个可复现的小型 LLM 研究仓库}
+
+\section{任务说明}
+选择分类、指令微调或受控生成中的一个小问题，实现“基线 + LoRA 变体 + 评估 + 消融”。数据规模必须允许一小时内完成最小烟雾实验，以便快速验证代码。
+
+\section{必须提交的结构}
+
+\begin{treecode}
+mini_llm_project/
+|-- pyproject.toml
+|-- README.md
+|-- configs/
+|   |-- smoke.json
+|   `-- full.json
+|-- scripts/
+|   |-- train.py
+|   `-- evaluate.py
+|-- src/mini_llm/
+|   |-- config.py
+|   |-- data.py
+|   |-- models.py
+|   |-- lora.py
+|   |-- metrics.py
+|   |-- checkpoint.py
+|   |-- trainer.py
+|   `-- cli.py
+|-- tests/
+|   |-- test_data.py
+|   |-- test_lora.py
+|   |-- test_metrics.py
+|   `-- test_smoke.py
+`-- outputs/                 # 运行时生成，不提交大权重
+\end{treecode}
+
+\section{验收标准}
+
+\begin{enumerate}
+  \item 新环境中一条命令安装，一条命令运行 smoke 配置；
+  \item 所有公共函数都有类型注解、短文档字符串和明确失败行为；
+  \item 测试覆盖数据 schema、LoRA 初始等价性、指标边界和端到端小批次；
+  \item 中断后能从检查点继续，步数与优化器状态不丢失；
+  \item 每次运行保存最终配置、环境、随机种子、指标和样本输出；
+  \item 至少有一个 profiling 证据，说明优化前后瓶颈变化；
+  \item README 解释科学问题、方法、命令、结果、限制与目录结构；
+  \item 同门在不询问作者的情况下可复现实验主结果。
+\end{enumerate}
+
+\section{自我评分表}
+
+\begin{longtable}{p{0.23\textwidth}p{0.18\textwidth}p{0.49\textwidth}}
+\toprule
+维度 & 分值 & 满分标准 \\
+\midrule
+正确性 & 25 & 数学实现有性质测试，边界行为明确，无静默失败 \\
+可读性 & 15 & 命名表达领域概念，模块职责清楚，注释解释约束 \\
+可测试性 & 15 & 单元、集成和 smoke 测试稳定且快速 \\
+可复现性 & 20 & 配置、环境、代码版本、数据身份和随机性可追溯 \\
+可维护性 & 15 & 依赖单向，接口最小，无循环导入与隐藏全局状态 \\
+性能证据 & 10 & 用测量定位瓶颈，并说明优化的准确收益与代价 \\
+\bottomrule
+\end{longtable}
+
+总分 85 以上不代表“知道所有 Python 特性”，而代表你已经能独立把一个数学想法变成可靠、可审查、可复现的研究代码。
+
+\chapter{终身可用的编码原则}
+
+\begin{enumerate}
+  \item 先定义问题、数据契约与失败方式，再写正常路径。
+  \item 用类型、断言和测试把数学前提变成机器可检查条件。
+  \item 用最小样例理解代码，用真实规模验证性能。
+  \item 先写清楚，再抽象；重复出现且稳定以后再提取框架。
+  \item 让依赖从入口指向核心，让核心不知道命令行和文件系统。
+  \item 保存证据而不只保存结论：配置、版本、日志、样本与检查点同等重要。
+  \item 遇到错误先缩小范围，寻找第一个错误状态，不在最后一个症状处猜测。
+  \item 代码高手的标志不是敲得快，而是更早发现错误、更小范围修改、更可靠地复现。
+\end{enumerate}
+
+\vfill
+\begin{center}
+\large 把每个公式写成有契约的函数，把每个实验写成可重复的证据。
+\end{center}
+\end{document}

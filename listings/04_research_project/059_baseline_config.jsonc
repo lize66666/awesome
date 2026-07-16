@@ -1,0 +1,10 @@
+{  # JSON 顶层对象开始
+  "seed": 0,  # 随机种子
+  "input_dim": 16,  # 输入维数
+  "hidden_dim": 32,  # 隐藏维数
+  "num_classes": 3,  # 类别数
+  "learning_rate": 0.001,  # 学习率
+  "epochs": 20,  # 训练轮数
+  "output_dir": "outputs/baseline",  # 输出目录
+  "model_type": "mlp"  # 模型注册名
+}  # JSON 对象结束
