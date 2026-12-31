@@ -1,5 +1,7 @@
 # Python for LLM Research PhD
 
+> Python for LLM Research PhD — a reproducible course from Python fundamentals to LLM research engineering, for mathematics and optimal transport researchers.
+
 面向数学、最优传输与大语言模型方向博士生的 Python 科研代码学习路线：从可靠的单文件脚本、Hot100 风格算法、NumPy/PyTorch，一直推进到可复现的 LLM 研究项目。
 
 ## 阅读课程
